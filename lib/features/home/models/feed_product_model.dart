@@ -26,6 +26,7 @@ class FeedProduct {
   final int maxStockKg;
   final String badgeText;
   final List<String> photos;
+  final String? description;
 
   const FeedProduct({
     required this.id,
@@ -51,6 +52,7 @@ class FeedProduct {
     this.maxStockKg = 5,
     this.badgeText = 'Harga Murah',
     this.photos = const ['Foto Batch 1', 'Foto Batch 2', 'Foto Batch 3'],
+    this.description,
   });
 
   FeedProduct copyWith({
@@ -77,6 +79,7 @@ class FeedProduct {
     int? maxStockKg,
     String? badgeText,
     List<String>? photos,
+    String? description,
   }) {
     return FeedProduct(
       id: id ?? this.id,
@@ -102,6 +105,7 @@ class FeedProduct {
       maxStockKg: maxStockKg ?? this.maxStockKg,
       badgeText: badgeText ?? this.badgeText,
       photos: photos ?? this.photos,
+      description: description ?? this.description,
     );
   }
 }

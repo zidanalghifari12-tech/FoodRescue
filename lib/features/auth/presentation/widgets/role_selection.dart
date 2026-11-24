@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:foodrescue/core/theme/app_theme.dart';
 import 'package:foodrescue/features/auth/presentation/pages/buyer_register_screen.dart';
+import 'package:foodrescue/features/auth/presentation/pages/seller_register_screen.dart';
 
 enum UserRole { buyer, seller }
 
@@ -29,17 +30,9 @@ class _RoleSelectionState extends State<RoleSelection> {
       return;
     }
 
-    final roleName =
-        _selectedRole == UserRole.buyer ? 'Pembeli' : 'Penjual';
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          'Simulasi: Melanjutkan formulir pendaftaran sebagai $roleName!',
-          style: const TextStyle(fontFamily: AppTheme.bodyFontFamily),
-        ),
-        backgroundColor: AppTheme.primaryColor,
-        behavior: SnackBarBehavior.floating,
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => const SellerRegisterScreen(),
       ),
     );
   }

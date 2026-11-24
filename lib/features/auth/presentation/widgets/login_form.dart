@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:foodrescue/core/theme/app_theme.dart';
+import 'package:foodrescue/features/auth/presentation/pages/seller_login_screen.dart';
+import 'package:foodrescue/features/home/presentation/pages/buyer_home_screen.dart';
+import 'package:foodrescue/features/seller/presentation/pages/seller_main_screen.dart';
 
 class LoginForm extends StatefulWidget {
   final VoidCallback onSwitchToRegister;
@@ -30,29 +33,28 @@ class _LoginFormState extends State<LoginForm> {
 
   void _handleLogin() {
     if (_formKey.currentState?.validate() ?? false) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            'Simulasi: Berhasil masuk sebagai ${_identifierController.text.trim()}!',
-            style: const TextStyle(fontFamily: AppTheme.bodyFontFamily),
-          ),
-          backgroundColor: AppTheme.primaryColor,
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
+      final identifier = _identifierController.text.trim().toLowerCase();
+      final isSeller = identifier.contains('toko') ||
+          identifier.contains('penjual') ||
+          identifier.contains('seller');
+
+      if (isSeller) {
+        Navigator.of(context).pushAndRemoveUntil(
+          MaterialPageRoute(builder: (_) => const SellerMainScreen()),
+          (route) => false,
+        );
+      } else {
+        Navigator.of(context).pushAndRemoveUntil(
+          MaterialPageRoute(builder: (_) => const BuyerHomeScreen()),
+          (route) => false,
+        );
+      }
     }
   }
 
   void _handleWhatsAppOtp() {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text(
-          'Simulasi: Mengirimkan kode OTP ke nomor WhatsApp...',
-          style: TextStyle(fontFamily: AppTheme.bodyFontFamily),
-        ),
-        backgroundColor: AppTheme.secondaryColor,
-        behavior: SnackBarBehavior.floating,
-      ),
+    Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => const SellerLoginScreen()),
     );
   }
 
