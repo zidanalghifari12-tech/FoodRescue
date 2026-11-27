@@ -2,7 +2,9 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:foodrescue/core/theme/app_theme.dart';
+import 'package:foodrescue/features/auth/data/auth_manager.dart';
 import 'package:foodrescue/features/auth/data/mock_otp_service.dart';
+import 'package:foodrescue/features/auth/models/auth_user_model.dart';
 import 'package:foodrescue/features/seller/presentation/pages/seller_main_screen.dart';
 
 class SellerOtpVerificationScreen extends StatefulWidget {
@@ -195,6 +197,20 @@ class _SellerOtpVerificationScreenState
     });
 
     if (isValid) {
+      final authRes = await AuthManager().loginWithWhatsApp(
+        phoneNumber: widget.phoneNumber,
+        expectedRole: UserRole.seller,
+      );
+
+      if (!mounted) return;
+
+      if (!authRes.success) {
+        setState(() {
+          _errorMessage = authRes.errorMessage ?? 'Gagal masuk sebagai penjual.';
+        });
+        return;
+      }
+
       Navigator.of(context).pushAndRemoveUntil(
         MaterialPageRoute(builder: (_) => const SellerMainScreen()),
         (route) => false,

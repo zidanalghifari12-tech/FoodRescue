@@ -1,10 +1,15 @@
 import 'package:flutter/material.dart';
+import 'package:foodrescue/core/data/mock/repository_registry.dart';
+import 'package:foodrescue/core/domain/models/user_model.dart' as domain;
+import 'package:foodrescue/core/notifications/notification_center_sheet.dart';
 import 'package:foodrescue/core/theme/app_theme.dart';
+import 'package:foodrescue/features/auth/presentation/widgets/role_access_guard.dart';
 import 'package:foodrescue/features/buyer/presentation/pages/cart_page.dart';
 import 'package:foodrescue/features/buyer/presentation/pages/product_detail_page.dart';
 import 'package:foodrescue/features/chat/presentation/pages/chat_list_page.dart';
 import 'package:foodrescue/features/history/presentation/pages/transaction_history_page.dart';
 import 'package:foodrescue/features/home/data/dummy_feed_data.dart';
+import 'package:foodrescue/features/home/models/product_ui_mapper.dart';
 import 'package:foodrescue/features/home/models/feed_filter_model.dart';
 import 'package:foodrescue/features/home/models/feed_product_model.dart';
 import 'package:foodrescue/features/home/presentation/widgets/buyer_bottom_navigation_bar.dart';
@@ -32,6 +37,8 @@ class _BuyerHomeScreenState extends State<BuyerHomeScreen> {
   late int _currentTabIndex;
 
   final TextEditingController _searchController = TextEditingController();
+  final GlobalKey _categorySectionKey = GlobalKey();
+  final GlobalKey _catalogSectionKey = GlobalKey();
   late List<FeedProduct> _allProducts;
   late FeedFilter _currentFilter;
   String? _selectedCategory;
@@ -40,12 +47,87 @@ class _BuyerHomeScreenState extends State<BuyerHomeScreen> {
   void initState() {
     super.initState();
     _currentTabIndex = widget.initialTabIndex;
-    _allProducts = List.from(DummyFeedData.products);
+    _loadProductsFromRepository();
+    RepositoryRegistry.instance.productRepository
+        .addListener(_onProductRepositoryChanged);
     _currentFilter = FeedFilter.initial();
+  }
+
+  void _loadProductsFromRepository() {
+    final repo = RepositoryRegistry.instance.productRepository;
+    _allProducts = repo
+        .getBuyerCatalogSync()
+        .map(
+          (p) => ProductUiMapper.toFeedProduct(
+            p,
+            isFavorite: repo.isFavoriteSync(p.id),
+          ),
+        )
+        .toList();
+  }
+
+  Future<void> _refreshCatalog() async {
+    try {
+      final repo = RepositoryRegistry.instance.productRepository;
+      final items = await repo.getBuyerCatalogProducts();
+      if (!mounted) return;
+      setState(() {
+        _allProducts = items
+            .map(
+              (p) => ProductUiMapper.toFeedProduct(
+                p,
+                isFavorite: repo.isFavoriteSync(p.id),
+              ),
+            )
+            .toList();
+      });
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Gagal memuat ulang daftar surplus pakan.'),
+          backgroundColor: Color(0xFFDC2626),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    }
+  }
+
+  void _onProductRepositoryChanged() {
+    if (!mounted) return;
+    setState(() {
+      _loadProductsFromRepository();
+    });
+  }
+
+  Map<String, int> _computeCategoryStockMap() {
+    final map = <String, int>{};
+    for (final cat in DummyFeedData.categories) {
+      var sumKg = 0;
+      for (final p in _allProducts) {
+        if (FeedFilter.matchesCategory(cat.name, p.category)) {
+          sumKg += p.maxStockKg;
+        }
+      }
+      map[cat.name] = sumKg;
+    }
+    return map;
+  }
+
+  int? get _lowestPricePerKg {
+    if (_allProducts.isEmpty) return null;
+    var minPrice = _allProducts.first.isFree ? 0 : _allProducts.first.price;
+    for (final p in _allProducts.skip(1)) {
+      final price = p.isFree ? 0 : p.price;
+      if (price < minPrice) minPrice = price;
+    }
+    return minPrice;
   }
 
   @override
   void dispose() {
+    RepositoryRegistry.instance.productRepository
+        .removeListener(_onProductRepositoryChanged);
     _searchController.dispose();
     super.dispose();
   }
@@ -66,14 +148,18 @@ class _BuyerHomeScreenState extends State<BuyerHomeScreen> {
 
       // 2. Quick Category Selection (from horizontal bar)
       if (_selectedCategory != null) {
-        if (!product.category.toLowerCase().contains(_selectedCategory!.toLowerCase())) {
+        if (!FeedFilter.matchesCategory(_selectedCategory!, product.category)) {
           return false;
         }
       }
 
       // 3. Bottom Sheet Filter Categories
       if (_currentFilter.selectedCategories.isNotEmpty) {
-        if (!_currentFilter.selectedCategories.contains(product.category)) {
+        final matchedFilterCat = _currentFilter.selectedCategories.any(
+          (selectedCat) =>
+              FeedFilter.matchesCategory(selectedCat, product.category),
+        );
+        if (!matchedFilterCat) {
           return false;
         }
       }
@@ -118,15 +204,7 @@ class _BuyerHomeScreenState extends State<BuyerHomeScreen> {
   }
 
   void _toggleFavorite(FeedProduct product) {
-    setState(() {
-      final index = _allProducts.indexWhere((p) => p.id == product.id);
-      if (index != -1) {
-        final currentFav = _allProducts[index].isFavorite;
-        _allProducts[index] = _allProducts[index].copyWith(
-          isFavorite: !currentFav,
-        );
-      }
-    });
+    RepositoryRegistry.instance.productRepository.toggleFavorite(product.id);
   }
 
   void _handleCategorySelect(String categoryName) {
@@ -147,13 +225,22 @@ class _BuyerHomeScreenState extends State<BuyerHomeScreen> {
     });
   }
 
+  void _scrollToSection(GlobalKey sectionKey) {
+    final targetContext = sectionKey.currentContext;
+    if (targetContext != null) {
+      Scrollable.ensureVisible(
+        targetContext,
+        duration: const Duration(milliseconds: 350),
+        curve: Curves.easeOut,
+      );
+    }
+  }
+
   Widget _buildHomeTab() {
     final filteredList = _filteredProducts;
 
     return RefreshIndicator(
-      onRefresh: () async {
-        setState(() {});
-      },
+      onRefresh: _refreshCatalog,
       color: AppTheme.primaryColor,
       child: SingleChildScrollView(
         physics: const AlwaysScrollableScrollPhysics(
@@ -163,19 +250,27 @@ class _BuyerHomeScreenState extends State<BuyerHomeScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             // 1. Header
-            const HomeHeader(),
+            HomeHeader(
+              onNotificationTap: () => showNotificationCenterSheet(
+                context,
+                role: domain.UserRole.buyer,
+                onOrdersTap: () => setState(() => _currentTabIndex = 3),
+                onChatTap: () => setState(() => _currentTabIndex = 2),
+              ),
+              onProfileTap: () => setState(() => _currentTabIndex = 4),
+            ),
 
-            // 2. Promotional Banner
+            // 2. Promotional Carousel Banner
             PromoBanner(
+              lowestPricePerKg: _lowestPricePerKg,
+              isActive: _currentTabIndex == 0,
               onCheckSurplusTap: () {
-                // Smoothly focus on products
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('Menampilkan surplus pakan hari ini di sekitar Anda'),
-                    behavior: SnackBarBehavior.floating,
-                  ),
-                );
+                _resetAllFilters();
+                _scrollToSection(_catalogSectionKey);
               },
+              onExploreSurplusTap: () => _scrollToSection(_catalogSectionKey),
+              onViewCategoriesTap: () => _scrollToSection(_categorySectionKey),
+              onStartNowTap: () => _scrollToSection(_catalogSectionKey),
             ),
 
             // 3. Search Bar & Filter Button
@@ -192,27 +287,39 @@ class _BuyerHomeScreenState extends State<BuyerHomeScreen> {
             const SizedBox(height: 6),
 
             // 4. Kategori Pakan Horizontal Section
-            CategorySection(
-              categories: DummyFeedData.categories,
-              selectedCategory: _selectedCategory,
-              onCategorySelected: _handleCategorySelect,
+            KeyedSubtree(
+              key: _categorySectionKey,
+              child: CategorySection(
+                categories: DummyFeedData.categories,
+                selectedCategory: _selectedCategory,
+                categoryStockKg: _computeCategoryStockMap(),
+                onCategorySelected: _handleCategorySelect,
+                onSeeAllTap: _openFilterBottomSheet,
+              ),
             ),
             const SizedBox(height: 8),
 
             // 5. Rekomendasi Terdekat Product Grid
-            ProductGridSection(
-              products: filteredList,
-              activeRadiusLabel: 'Filter Radius',
-              onFilterRadiusTap: _openFilterBottomSheet,
-              onFavoriteToggle: _toggleFavorite,
-              onResetFilter: _resetAllFilters,
-              onDetailTap: (product) {
-                Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => ProductDetailPage(product: product),
-                  ),
-                );
-              },
+            KeyedSubtree(
+              key: _catalogSectionKey,
+              child: ProductGridSection(
+                products: filteredList,
+                hasCatalogProducts: _allProducts.isNotEmpty,
+                activeRadiusLabel: _currentFilter.radiusKm >= 900
+                    ? 'Semua Radius'
+                    : _currentFilter.radiusLabel,
+                onFilterRadiusTap: _openFilterBottomSheet,
+                onFavoriteToggle: _toggleFavorite,
+                onResetFilter: _resetAllFilters,
+                onRefreshCatalog: _refreshCatalog,
+                onDetailTap: (product) {
+                  Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => ProductDetailPage(product: product),
+                    ),
+                  );
+                },
+              ),
             ),
             const SizedBox(height: 24),
           ],
@@ -223,7 +330,10 @@ class _BuyerHomeScreenState extends State<BuyerHomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return RoleAccessGuard(
+      requiredRole: domain.UserRole.buyer,
+      featureLabel: 'Beranda Pembeli',
+      child: Scaffold(
       backgroundColor: AppTheme.backgroundColor,
       body: SafeArea(
         child: IndexedStack(
@@ -251,6 +361,7 @@ class _BuyerHomeScreenState extends State<BuyerHomeScreen> {
             _currentTabIndex = index;
           });
         },
+      ),
       ),
     );
   }

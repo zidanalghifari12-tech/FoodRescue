@@ -1,32 +1,32 @@
 import 'package:flutter/material.dart';
+import 'package:foodrescue/core/data/mock/repository_registry.dart';
+import 'package:foodrescue/core/domain/models/chat_model.dart';
+import 'package:foodrescue/core/domain/models/user_model.dart';
 import 'package:foodrescue/core/theme/app_theme.dart';
 import 'package:foodrescue/features/buyer/models/order_model.dart';
 import 'package:foodrescue/features/buyer/presentation/pages/product_detail_page.dart';
-import 'package:foodrescue/features/home/data/dummy_feed_data.dart';
+import 'package:foodrescue/features/chat/data/chat_manager.dart';
 import 'package:foodrescue/features/home/models/feed_product_model.dart';
-
-class ChatMessage {
-  final String text;
-  final bool isBuyer;
-  final String time;
-
-  const ChatMessage({
-    required this.text,
-    required this.isBuyer,
-    required this.time,
-  });
-}
+import 'package:foodrescue/features/home/models/product_ui_mapper.dart';
 
 class StoreChatPage extends StatefulWidget {
+  final String? threadId;
+  final String? sellerId;
   final String storeName;
   final String? storeLocation;
+  final String? relatedProductId;
+  final String? relatedOrderId;
   final OrderModel? order;
   final FeedProduct? product;
 
   const StoreChatPage({
     super.key,
+    this.threadId,
+    this.sellerId,
     required this.storeName,
     this.storeLocation,
+    this.relatedProductId,
+    this.relatedOrderId,
     this.order,
     this.product,
   });
@@ -36,37 +36,31 @@ class StoreChatPage extends StatefulWidget {
 }
 
 class _StoreChatPageState extends State<StoreChatPage> {
+  final ChatManager _chatManager = ChatManager();
   final TextEditingController _messageController = TextEditingController();
   final ScrollController _scrollController = ScrollController();
 
-  late List<ChatMessage> _messages;
+  late String _threadId;
 
   @override
   void initState() {
     super.initState();
-    _messages = [
-      const ChatMessage(
-        text: 'Halo! Stok Hari ini Hanya ada 3Kg saja ya, Terimakasih 😊',
-        isBuyer: false,
-        time: '09:10',
-      ),
-      const ChatMessage(
-        text: 'Halo Bu Ida, saya tertarik ambil 2 kg. Bisa diambil sekitar jam 10?',
-        isBuyer: true,
-        time: '09:21',
-      ),
-      const ChatMessage(
-        text: 'Dan untuk alamat lengkap tokonya ada di sebelah mana ya Bu?',
-        isBuyer: true,
-        time: '09:21',
-      ),
-      const ChatMessage(
-        text:
-            'Bisa Pak, dan untuk alamat lengkapnya ada di Pasar Tempel Jalan Caringin, bandar Lampung (dekat ayam potong mas Mull)',
-        isBuyer: false,
-        time: '09:22',
-      ),
-    ];
+    final thread = _chatManager.resolveOrCreateThread(
+      threadId: widget.threadId,
+      sellerId: widget.sellerId,
+      storeName: widget.storeName,
+      relatedProductId: widget.relatedProductId,
+      relatedOrderId: widget.relatedOrderId,
+      order: widget.order,
+      product: widget.product,
+    );
+    _threadId = thread.id;
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        _chatManager.markAsRead(_threadId);
+      }
+    });
   }
 
   @override
@@ -77,22 +71,10 @@ class _StoreChatPageState extends State<StoreChatPage> {
   }
 
   void _sendMessage(String text) {
-    if (text.trim().isEmpty) return;
+    final trimmed = text.trim();
+    if (trimmed.isEmpty) return;
 
-    final now = DateTime.now();
-    final timeStr =
-        '${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}';
-
-    setState(() {
-      _messages.add(
-        ChatMessage(
-          text: text.trim(),
-          isBuyer: true,
-          time: timeStr,
-        ),
-      );
-    });
-
+    _chatManager.sendMessage(threadId: _threadId, text: trimmed);
     _messageController.clear();
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -106,379 +88,508 @@ class _StoreChatPageState extends State<StoreChatPage> {
     });
   }
 
-  FeedProduct _getRelatedProduct() {
+  FeedProduct _getRelatedProduct(ChatThreadModel? thread) {
     if (widget.product != null) return widget.product!;
     if (widget.order != null && widget.order!.items.isNotEmpty) {
       return widget.order!.items.first.product;
     }
-    return DummyFeedData.products.first;
+
+    final productRepo = RepositoryRegistry.instance.productRepository;
+    final targetProductId = thread?.relatedProductId ?? widget.relatedProductId;
+    if (targetProductId != null && targetProductId.isNotEmpty) {
+      final matched = productRepo.getProductByIdSync(targetProductId);
+      if (matched != null) {
+        return ProductUiMapper.toFeedProduct(matched);
+      }
+    }
+
+    final sellerId = thread?.sellerId ?? widget.sellerId;
+    if (sellerId != null && sellerId.isNotEmpty) {
+      final sellerProducts = productRepo.getSellerProductsSync(sellerId);
+      if (sellerProducts.isNotEmpty) {
+        return ProductUiMapper.toFeedProduct(sellerProducts.first);
+      }
+    }
+
+    final products = productRepo.getBuyerCatalogSync();
+    if (products.isNotEmpty) {
+      return ProductUiMapper.toFeedProduct(products.first);
+    }
+    throw StateError('No product available in catalog');
+  }
+
+  Widget _buildOrderContextCard(String orderId) {
+    final normalized = orderId.startsWith('#') ? orderId : '#$orderId';
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(
+        color: const Color(0xFFECFDF5),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFFA7F3D0)),
+      ),
+      child: Row(
+        children: [
+          const Icon(
+            Icons.receipt_long_rounded,
+            size: 16,
+            color: Color(0xFF047857),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              'Konteks Pesanan $normalized',
+              style: const TextStyle(
+                fontFamily: AppTheme.headingFontFamily,
+                fontSize: 12,
+                fontWeight: FontWeight.bold,
+                color: Color(0xFF065F46),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildEmptyMessagesState(String storeName) {
+    return Container(
+      margin: const EdgeInsets.symmetric(vertical: 28),
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
+      ),
+      child: Column(
+        children: [
+          const Icon(
+            Icons.chat_bubble_outline_rounded,
+            size: 36,
+            color: Color(0xFF94A3B8),
+          ),
+          const SizedBox(height: 10),
+          Text(
+            'Belum ada pesan dengan $storeName',
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              fontFamily: AppTheme.headingFontFamily,
+              fontSize: 13.5,
+              fontWeight: FontWeight.bold,
+              color: AppTheme.neutralColor,
+            ),
+          ),
+          const SizedBox(height: 4),
+          const Text(
+            'Mulai percakapan untuk menanyakan stok atau jadwal pengambilan pakan.',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontFamily: AppTheme.bodyFontFamily,
+              fontSize: 12,
+              color: Color(0xFF64748B),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    final relatedProduct = _getRelatedProduct();
+    return ListenableBuilder(
+      listenable: _chatManager,
+      builder: (context, _) {
+        final thread = _chatManager.getThreadById(_threadId);
+        final relatedProduct = _getRelatedProduct(thread);
+        final messages = thread?.chronologicalMessages ?? const <ChatMessageModel>[];
+        final displayStoreName = thread?.storeName ?? widget.storeName;
+        final orderContext = thread?.relatedOrderId ??
+            widget.relatedOrderId ??
+            widget.order?.orderNumber;
 
-    return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        elevation: 0,
-        surfaceTintColor: Colors.transparent,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: AppTheme.neutralColor),
-          onPressed: () => Navigator.pop(context),
-        ),
-        titleSpacing: 0,
-        title: Row(
-          children: [
-            Container(
-              width: 36,
-              height: 36,
-              decoration: BoxDecoration(
-                color: const Color(0xFFDCFCE7),
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: const Color(0xFFBBF7D0)),
-              ),
-              child: const Icon(
-                Icons.storefront_rounded,
-                color: Color(0xFF047857),
-                size: 20,
-              ),
+        return Scaffold(
+          backgroundColor: const Color(0xFFF8FAFC),
+          appBar: AppBar(
+            backgroundColor: Colors.white,
+            elevation: 0,
+            surfaceTintColor: Colors.transparent,
+            leading: IconButton(
+              icon: const Icon(Icons.arrow_back, color: AppTheme.neutralColor),
+              onPressed: () => Navigator.pop(context),
             ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    widget.storeName,
-                    style: const TextStyle(
-                      fontFamily: AppTheme.headingFontFamily,
-                      fontSize: 14.5,
-                      fontWeight: FontWeight.bold,
-                      color: AppTheme.neutralColor,
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+            titleSpacing: 0,
+            title: Row(
+              children: [
+                Container(
+                  width: 36,
+                  height: 36,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFDCFCE7),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: const Color(0xFFBBF7D0)),
                   ),
-                  const SizedBox(height: 1),
-                  Row(
+                  child: const Icon(
+                    Icons.storefront_rounded,
+                    color: Color(0xFF047857),
+                    size: 20,
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Container(
-                        width: 7,
-                        height: 7,
-                        decoration: const BoxDecoration(
-                          color: Color(0xFF10B981),
-                          shape: BoxShape.circle,
+                      Text(
+                        displayStoreName,
+                        style: const TextStyle(
+                          fontFamily: AppTheme.headingFontFamily,
+                          fontSize: 14.5,
+                          fontWeight: FontWeight.bold,
+                          color: AppTheme.neutralColor,
                         ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                       ),
-                      const SizedBox(width: 5),
-                      const Expanded(
-                        child: Text(
-                          'Buka • biasanya membalas cepat',
-                          style: TextStyle(
-                            fontFamily: AppTheme.bodyFontFamily,
-                            fontSize: 11,
-                            color: Color(0xFF64748B),
+                      const SizedBox(height: 1),
+                      Row(
+                        children: [
+                          Container(
+                            width: 7,
+                            height: 7,
+                            decoration: const BoxDecoration(
+                              color: Color(0xFF10B981),
+                              shape: BoxShape.circle,
+                            ),
                           ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
+                          const SizedBox(width: 5),
+                          const Expanded(
+                            child: Text(
+                              'Buka • biasanya membalas cepat',
+                              style: TextStyle(
+                                fontFamily: AppTheme.bodyFontFamily,
+                                fontSize: 11,
+                                color: Color(0xFF64748B),
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ],
                       ),
                     ],
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
-          ],
-        ),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.more_vert_rounded, color: AppTheme.neutralColor),
-            onPressed: () {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('Pilihan lainnya'),
-                  duration: Duration(seconds: 1),
-                  behavior: SnackBarBehavior.floating,
-                ),
-              );
-            },
+            actions: [
+              IconButton(
+                icon: const Icon(Icons.more_vert_rounded,
+                    color: AppTheme.neutralColor),
+                onPressed: () {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('Pilihan lainnya'),
+                      duration: Duration(seconds: 1),
+                      behavior: SnackBarBehavior.floating,
+                    ),
+                  );
+                },
+              ),
+            ],
           ),
-        ],
-      ),
-      body: Column(
-        children: [
-          // 1. Pinned Product Card (Matching Screenshot 4)
-          Container(
-            color: Colors.white,
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-            child: InkWell(
-              onTap: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => ProductDetailPage(product: relatedProduct),
-                  ),
-                );
-              },
-              borderRadius: BorderRadius.circular(12),
-              child: Container(
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFF8FAFC),
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: const Color(0xFFE2E8F0)),
-                ),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 48,
-                      height: 48,
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFDCFCE7),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: const Icon(
-                        Icons.eco_rounded,
-                        color: Color(0xFF047857),
-                        size: 26,
+          body: thread == null
+              ? const Center(
+                  child: Padding(
+                    padding: EdgeInsets.all(24),
+                    child: Text(
+                      'Percakapan tidak tersedia untuk akun pembeli aktif.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontFamily: AppTheme.bodyFontFamily,
+                        fontSize: 13.5,
+                        color: Color(0xFF64748B),
                       ),
                     ),
-                    const SizedBox(width: 12),
+                  ),
+                )
+              : Column(
+                  children: [
+                    // 1. Pinned Product Card
+                    Container(
+                      color: Colors.white,
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 14, vertical: 8),
+                      child: InkWell(
+                        onTap: () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) =>
+                                  ProductDetailPage(product: relatedProduct),
+                            ),
+                          );
+                        },
+                        borderRadius: BorderRadius.circular(12),
+                        child: Container(
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFF8FAFC),
+                            borderRadius: BorderRadius.circular(12),
+                            border:
+                                Border.all(color: const Color(0xFFE2E8F0)),
+                          ),
+                          child: Row(
+                            children: [
+                              Container(
+                                width: 48,
+                                height: 48,
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFDCFCE7),
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                child: const Icon(
+                                  Icons.eco_rounded,
+                                  color: Color(0xFF047857),
+                                  size: 26,
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    const Text(
+                                      'TENTANG PRODUK',
+                                      style: TextStyle(
+                                        fontFamily: AppTheme.headingFontFamily,
+                                        fontSize: 9.5,
+                                        fontWeight: FontWeight.bold,
+                                        letterSpacing: 0.5,
+                                        color: Color(0xFF64748B),
+                                      ),
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      relatedProduct.name,
+                                      style: const TextStyle(
+                                        fontFamily: AppTheme.headingFontFamily,
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.bold,
+                                        color: AppTheme.neutralColor,
+                                      ),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                    const SizedBox(height: 2),
+                                    RichText(
+                                      text: TextSpan(
+                                        style: const TextStyle(
+                                          fontFamily: AppTheme.bodyFontFamily,
+                                          fontSize: 11.5,
+                                        ),
+                                        children: [
+                                          TextSpan(
+                                            text: relatedProduct.isFree
+                                                ? 'Gratis'
+                                                : 'Rp${relatedProduct.price} / Kg',
+                                            style: const TextStyle(
+                                              fontWeight: FontWeight.bold,
+                                              color: Color(0xFF047857),
+                                            ),
+                                          ),
+                                          TextSpan(
+                                            text: ' • ${relatedProduct.stock}',
+                                            style: const TextStyle(
+                                              color: Color(0xFF64748B),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const Icon(
+                                Icons.chevron_right_rounded,
+                                color: Color(0xFF94A3B8),
+                                size: 20,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                    const Divider(height: 1, color: Color(0xFFE2E8F0)),
+
+                    // 2. Chat Messages Area
                     Expanded(
+                      child: ListView(
+                        controller: _scrollController,
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 16, vertical: 12),
+                        children: [
+                          if (orderContext != null &&
+                              orderContext.trim().isNotEmpty)
+                            _buildOrderContextCard(orderContext),
+
+                          // Date Pill
+                          Center(
+                            child: Container(
+                              margin: const EdgeInsets.symmetric(vertical: 8),
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 14, vertical: 4),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFE2E8F0),
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: const Text(
+                                'Hari ini',
+                                style: TextStyle(
+                                  fontFamily: AppTheme.bodyFontFamily,
+                                  fontSize: 11,
+                                  color: Color(0xFF475569),
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+
+                          if (messages.isEmpty)
+                            _buildEmptyMessagesState(displayStoreName)
+                          else
+                            ...messages.map((msg) => _buildMessageBubble(msg)),
+                        ],
+                      ),
+                    ),
+
+                    // 3. Quick Replies Bar
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 16, vertical: 8),
+                      decoration: const BoxDecoration(
+                        color: Colors.white,
+                        border: Border(
+                          top: BorderSide(color: Color(0xFFF1F5F9), width: 1),
+                        ),
+                      ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text(
-                            'TENTANG PRODUK',
-                            style: TextStyle(
-                              fontFamily: AppTheme.headingFontFamily,
-                              fontSize: 9.5,
-                              fontWeight: FontWeight.bold,
-                              letterSpacing: 0.5,
-                              color: Color(0xFF64748B),
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            relatedProduct.name,
-                            style: const TextStyle(
-                              fontFamily: AppTheme.headingFontFamily,
-                              fontSize: 13,
-                              fontWeight: FontWeight.bold,
-                              color: AppTheme.neutralColor,
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          const SizedBox(height: 2),
-                          RichText(
-                            text: TextSpan(
-                              style: const TextStyle(
-                                fontFamily: AppTheme.bodyFontFamily,
-                                fontSize: 11.5,
+                          Row(
+                            children: const [
+                              Icon(
+                                Icons.bolt_rounded,
+                                size: 16,
+                                color: Color(0xFF047857),
                               ),
+                              SizedBox(width: 4),
+                              Text(
+                                'Balasan Cepat (Ketuk untuk kirim):',
+                                style: TextStyle(
+                                  fontFamily: AppTheme.bodyFontFamily,
+                                  fontSize: 11,
+                                  color: Color(0xFF64748B),
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 6),
+                          SingleChildScrollView(
+                            scrollDirection: Axis.horizontal,
+                            physics: const BouncingScrollPhysics(),
+                            child: Row(
                               children: [
-                                TextSpan(
-                                  text: 'Rp${relatedProduct.price} / Kg',
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.bold,
-                                    color: Color(0xFF047857),
-                                  ),
-                                ),
-                                TextSpan(
-                                  text: ' • ${relatedProduct.stock}',
-                                  style: const TextStyle(
-                                    color: Color(0xFF64748B),
-                                  ),
-                                ),
+                                _buildQuickReplyChip('Baik, Terimakasih!'),
+                                const SizedBox(width: 8),
+                                _buildQuickReplyChip(
+                                    'Siap, Langsung Menuju Lokasi'),
                               ],
                             ),
                           ),
                         ],
                       ),
                     ),
-                    const Icon(
-                      Icons.chevron_right_rounded,
-                      color: Color(0xFF94A3B8),
-                      size: 20,
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-          const Divider(height: 1, color: Color(0xFFE2E8F0)),
 
-          // 2. Chat Messages Area
-          Expanded(
-            child: ListView(
-              controller: _scrollController,
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              children: [
-                // Date Pill
-                Center(
-                  child: Container(
-                    margin: const EdgeInsets.symmetric(vertical: 8),
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFE2E8F0),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: const Text(
-                      'Hari ini',
-                      style: TextStyle(
-                        fontFamily: AppTheme.bodyFontFamily,
-                        fontSize: 11,
-                        color: Color(0xFF475569),
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 6),
-
-                // Bubbles
-                ..._messages.map((msg) => _buildMessageBubble(msg)),
-              ],
-            ),
-          ),
-
-          // 3. Quick Replies Bar
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            decoration: const BoxDecoration(
-              color: Colors.white,
-              border: Border(
-                top: BorderSide(color: Color(0xFFF1F5F9), width: 1),
-              ),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: const [
-                    Icon(
-                      Icons.bolt_rounded,
-                      size: 16,
-                      color: Color(0xFF047857),
-                    ),
-                    SizedBox(width: 4),
-                    Text(
-                      'Balasan Cepat (Ketuk untuk kirim):',
-                      style: TextStyle(
-                        fontFamily: AppTheme.bodyFontFamily,
-                        fontSize: 11,
-                        color: Color(0xFF64748B),
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 6),
-                SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  physics: const BouncingScrollPhysics(),
-                  child: Row(
-                    children: [
-                      _buildQuickReplyChip('Baik, Terimakasih!'),
-                      const SizedBox(width: 8),
-                      _buildQuickReplyChip('Siap, Langsung Menuju Lokasi'),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-
-          // 4. Input Bar
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              border: const Border(
-                top: BorderSide(color: Color(0xFFE2E8F0), width: 1),
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.03),
-                  blurRadius: 6,
-                  offset: const Offset(0, -2),
-                ),
-              ],
-            ),
-            child: SafeArea(
-              top: false,
-              child: Row(
-                children: [
-                  IconButton(
-                    icon: const Icon(
-                      Icons.camera_alt_outlined,
-                      color: Color(0xFF64748B),
-                    ),
-                    onPressed: () {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text('Lampiran gambar pakan'),
-                          duration: Duration(seconds: 1),
-                          behavior: SnackBarBehavior.floating,
-                        ),
-                      );
-                    },
-                  ),
-                  Expanded(
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 14),
+                    // 4. Input Bar
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 10),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFF1F5F9),
-                        borderRadius: BorderRadius.circular(24),
-                      ),
-                      child: TextField(
-                        controller: _messageController,
-                        onSubmitted: _sendMessage,
-                        decoration: const InputDecoration(
-                          hintText: 'Tulis pesan...',
-                          hintStyle: TextStyle(
-                            fontFamily: AppTheme.bodyFontFamily,
-                            fontSize: 13,
-                            color: Color(0xFF94A3B8),
-                          ),
-                          border: InputBorder.none,
-                          isDense: true,
-                          contentPadding: EdgeInsets.symmetric(vertical: 10),
-                        ),
-                        style: const TextStyle(
-                          fontFamily: AppTheme.bodyFontFamily,
-                          fontSize: 13,
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  InkWell(
-                    onTap: () => _sendMessage(_messageController.text),
-                    borderRadius: BorderRadius.circular(24),
-                    child: Container(
-                      width: 42,
-                      height: 42,
-                      decoration: const BoxDecoration(
-                        color: Color(0xFF047857),
-                        shape: BoxShape.circle,
-                      ),
-                      child: const Icon(
-                        Icons.send_rounded,
                         color: Colors.white,
-                        size: 20,
+                        border: const Border(
+                          top: BorderSide(color: Color(0xFFE2E8F0), width: 1),
+                        ),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: 0.03),
+                            blurRadius: 6,
+                            offset: const Offset(0, -2),
+                          ),
+                        ],
+                      ),
+                      child: SafeArea(
+                        top: false,
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Container(
+                                padding:
+                                    const EdgeInsets.symmetric(horizontal: 14),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFF1F5F9),
+                                  borderRadius: BorderRadius.circular(24),
+                                ),
+                                child: TextField(
+                                  controller: _messageController,
+                                  onSubmitted: _sendMessage,
+                                  decoration: const InputDecoration(
+                                    hintText: 'Tulis pesan...',
+                                    hintStyle: TextStyle(
+                                      fontFamily: AppTheme.bodyFontFamily,
+                                      fontSize: 13,
+                                      color: Color(0xFF94A3B8),
+                                    ),
+                                    border: InputBorder.none,
+                                    isDense: true,
+                                    contentPadding:
+                                        EdgeInsets.symmetric(vertical: 10),
+                                  ),
+                                  style: const TextStyle(
+                                    fontFamily: AppTheme.bodyFontFamily,
+                                    fontSize: 13,
+                                  ),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            InkWell(
+                              onTap: () =>
+                                  _sendMessage(_messageController.text),
+                              borderRadius: BorderRadius.circular(24),
+                              child: Container(
+                                width: 42,
+                                height: 42,
+                                decoration: const BoxDecoration(
+                                  color: Color(0xFF047857),
+                                  shape: BoxShape.circle,
+                                ),
+                                child: const Icon(
+                                  Icons.send_rounded,
+                                  color: Colors.white,
+                                  size: 20,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ],
-      ),
+                  ],
+                ),
+        );
+      },
     );
   }
 
@@ -506,8 +617,9 @@ class _StoreChatPageState extends State<StoreChatPage> {
     );
   }
 
-  Widget _buildMessageBubble(ChatMessage msg) {
-    if (msg.isBuyer) {
+  Widget _buildMessageBubble(ChatMessageModel msg) {
+    final isBuyer = msg.senderRole == UserRole.buyer;
+    if (isBuyer) {
       return Align(
         alignment: Alignment.centerRight,
         child: Container(
@@ -546,7 +658,7 @@ class _StoreChatPageState extends State<StoreChatPage> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
-                    msg.time,
+                    msg.timestampLabel,
                     style: TextStyle(
                       fontFamily: AppTheme.bodyFontFamily,
                       fontSize: 10,
@@ -555,9 +667,9 @@ class _StoreChatPageState extends State<StoreChatPage> {
                   ),
                   const SizedBox(width: 4),
                   Icon(
-                    Icons.done_all_rounded,
+                    msg.isRead ? Icons.done_all_rounded : Icons.done_rounded,
                     size: 13,
-                    color: Colors.white.withValues(alpha: 0.8),
+                    color: Colors.white.withValues(alpha: 0.85),
                   ),
                 ],
               ),
@@ -588,7 +700,8 @@ class _StoreChatPageState extends State<StoreChatPage> {
               alignment: Alignment.centerLeft,
               child: Container(
                 margin: const EdgeInsets.only(bottom: 10, right: 36),
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                 decoration: BoxDecoration(
                   color: Colors.white,
                   borderRadius: const BorderRadius.only(
@@ -620,7 +733,7 @@ class _StoreChatPageState extends State<StoreChatPage> {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      msg.time,
+                      msg.timestampLabel,
                       style: const TextStyle(
                         fontFamily: AppTheme.bodyFontFamily,
                         fontSize: 10,

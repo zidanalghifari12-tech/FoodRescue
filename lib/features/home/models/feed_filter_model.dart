@@ -44,5 +44,21 @@ class FeedFilter {
       radiusKm == 5.0 &&
       feeType == 'Semua' &&
       readyTime == 'Siap Ambil Hari Ini';
+
+  /// Matches category labels across Buyer quick chips, Filter Sheet, and Seller forms.
+  static bool matchesCategory(String selectedCategory, String productCategory) {
+    final sel = selectedCategory.trim().toLowerCase();
+    final prod = productCategory.trim().toLowerCase();
+    if (sel.isEmpty) return true;
+    if (prod == sel || prod.contains(sel) || sel.contains(prod)) {
+      return true;
+    }
+    if (sel.contains('roti') && prod.contains('roti')) return true;
+    if (sel.contains('sayur') && prod.contains('sayur')) return true;
+    if (sel.contains('nasi') && prod.contains('nasi')) return true;
+    if (sel.contains('tahu') && prod.contains('tahu')) return true;
+    if (sel.contains('kelapa') && prod.contains('kelapa')) return true;
+    return false;
+  }
 }
 

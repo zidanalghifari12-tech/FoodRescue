@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:foodrescue/core/domain/services/order_lifecycle_service.dart';
 import 'package:foodrescue/core/theme/app_theme.dart';
 import 'package:foodrescue/features/seller/data/seller_transaction_manager.dart';
 import 'package:foodrescue/features/seller/models/seller_transaction_model.dart';
 import 'seller_order_completed_page.dart';
+import 'seller_qr_scanner_page.dart';
 
 class SellerPickupConfirmationPage extends StatefulWidget {
   final SellerTransactionModel order;
@@ -21,14 +23,80 @@ class _SellerPickupConfirmationPageState
     extends State<SellerPickupConfirmationPage> {
   final SellerTransactionManager _transactionManager =
       SellerTransactionManager();
-  bool _isScanning = false;
-  bool _isTorchOn = false;
 
-  void _completeOrder() {
-    _transactionManager.confirmPickup(widget.order.id);
-    final completedOrder = widget.order.copyWith(
-      status: SellerTransactionStatus.selesai,
-      pickupTime: 'Hari ini, 10.15',
+  void _navigateToScanner() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => SellerQrScannerPage(order: widget.order),
+      ),
+    );
+  }
+
+  void _completeOrder({String? verificationToken}) {
+    final liveOrder = _transactionManager.getOrderById(widget.order.id);
+    if (liveOrder == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Pesanan ${widget.order.id} tidak ditemukan atau bukan milik toko ini.',
+          ),
+          backgroundColor: const Color(0xFFC51B1B),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
+
+    if (liveOrder.status != SellerTransactionStatus.menungguPengambilan) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            liveOrder.status == SellerTransactionStatus.dibatalkan
+                ? 'Pesanan ${widget.order.id} telah dibatalkan dan tidak dapat dikonfirmasi.'
+                : liveOrder.status == SellerTransactionStatus.selesai
+                    ? 'Pesanan ${widget.order.id} sudah diselesaikan sebelumnya.'
+                    : 'Pesanan ${widget.order.id} belum berstatus Siap Diambil.',
+          ),
+          backgroundColor: const Color(0xFFC51B1B),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
+
+    final completedAt = DateTime.now();
+    final success = _transactionManager.confirmPickup(
+      widget.order.id,
+      verificationToken: verificationToken,
+      completedAt: completedAt,
+    );
+    if (!success) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Pesanan ${widget.order.id} tidak dapat diproses ulang.',
+          ),
+          backgroundColor: const Color(0xFFC51B1B),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
+
+    final completedOrder =
+        _transactionManager.getOrderById(widget.order.id) ??
+            widget.order.copyWith(
+              status: SellerTransactionStatus.selesai,
+              pickupTime: OrderLifecycleService.formatTimestamp(completedAt),
+            );
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('Pesanan ${widget.order.id} berhasil diselesaikan!'),
+        backgroundColor: const Color(0xFF047857),
+        behavior: SnackBarBehavior.floating,
+      ),
     );
 
     Navigator.pushReplacement(
@@ -40,84 +108,122 @@ class _SellerPickupConfirmationPageState
   }
 
   void _showManualCodeDialog() {
-    final controller = TextEditingController(text: widget.order.id);
+    final controller = TextEditingController();
+    String? errorMessage;
 
     showDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: Colors.white,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: const Text(
-          'Masukkan Kode Pengambilan',
-          style: TextStyle(
-            fontFamily: AppTheme.headingFontFamily,
-            fontWeight: FontWeight.bold,
-            fontSize: 16,
-            color: AppTheme.neutralColor,
+      builder: (ctx) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          backgroundColor: Colors.white,
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          title: const Text(
+            'Masukkan Kode Pengambilan',
+            style: TextStyle(
+              fontFamily: AppTheme.headingFontFamily,
+              fontWeight: FontWeight.bold,
+              fontSize: 16,
+              color: AppTheme.neutralColor,
+            ),
           ),
-        ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'Minta kode 6 karakter atau nomor pesanan dari pembeli:',
-              style: TextStyle(
-                fontFamily: AppTheme.bodyFontFamily,
-                fontSize: 12.5,
-                color: Color(0xFF64748B),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Minta token pickup dari pembeli untuk pesanan ${widget.order.id}:',
+                style: const TextStyle(
+                  fontFamily: AppTheme.bodyFontFamily,
+                  fontSize: 12.5,
+                  color: Color(0xFF64748B),
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: controller,
+                autofocus: true,
+                textCapitalization: TextCapitalization.characters,
+                decoration: InputDecoration(
+                  filled: true,
+                  fillColor: const Color(0xFFF8FAFC),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(10),
+                    borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
+                  ),
+                  hintText: 'Contoh: FRP-XXXX-XXXX',
+                  prefixIcon: const Icon(Icons.qr_code_rounded,
+                      color: Color(0xFF047857)),
+                ),
+                onChanged: (_) {
+                  if (errorMessage != null) {
+                    setDialogState(() => errorMessage = null);
+                  }
+                },
+              ),
+              if (errorMessage != null) ...[
+                const SizedBox(height: 8),
+                Text(
+                  errorMessage!,
+                  style: const TextStyle(
+                    fontFamily: AppTheme.bodyFontFamily,
+                    fontSize: 12,
+                    color: Color(0xFFEF4444),
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ],
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text(
+                'Batal',
+                style: TextStyle(
+                  fontFamily: AppTheme.headingFontFamily,
+                  color: Color(0xFF64748B),
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: controller,
-              decoration: InputDecoration(
-                filled: true,
-                fillColor: const Color(0xFFF8FAFC),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(10),
-                  borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
+            ElevatedButton(
+              onPressed: () {
+                final input = controller.text.trim();
+                final res = _transactionManager.validateManualCodeForOrder(
+                  manualCode: input,
+                  targetOrderId: widget.order.id,
+                  currentOrder: widget.order,
+                );
+
+                if (res.isValid) {
+                  Navigator.pop(ctx);
+                  _completeOrder(
+                    verificationToken: res.matchedOrder?.pickupToken ?? input,
+                  );
+                } else {
+                  setDialogState(() {
+                    errorMessage = res.message;
+                  });
+                }
+              },
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFF047857),
+                foregroundColor: Colors.white,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8),
                 ),
-                hintText: 'Contoh: PK-240318',
-                prefixIcon: const Icon(Icons.qr_code_rounded,
-                    color: Color(0xFF047857)),
+              ),
+              child: const Text(
+                'Verifikasi & Selesai',
+                style: TextStyle(
+                  fontFamily: AppTheme.headingFontFamily,
+                  fontWeight: FontWeight.bold,
+                ),
               ),
             ),
           ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text(
-              'Batal',
-              style: TextStyle(
-                fontFamily: AppTheme.headingFontFamily,
-                color: Color(0xFF64748B),
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ),
-          ElevatedButton(
-            onPressed: () {
-              Navigator.pop(ctx);
-              _completeOrder();
-            },
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF047857),
-              foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(8),
-              ),
-            ),
-            child: const Text(
-              'Verifikasi & Selesai',
-              style: TextStyle(
-                fontFamily: AppTheme.headingFontFamily,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-          ),
-        ],
       ),
     );
   }
@@ -132,36 +238,30 @@ class _SellerPickupConfirmationPageState
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
+        children: const [
           Icon(
-            _isScanning
-                ? Icons.qr_code_scanner_rounded
-                : Icons.info_outline_rounded,
-            color: const Color(0xFF047857),
+            Icons.info_outline_rounded,
+            color: Color(0xFF047857),
             size: 22,
           ),
-          const SizedBox(width: 12),
+          SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  _isScanning
-                      ? 'Pindai QR code pelanggan'
-                      : 'Verifikasi sebelum serah terima',
-                  style: const TextStyle(
+                  'Verifikasi sebelum serah terima',
+                  style: TextStyle(
                     fontFamily: AppTheme.headingFontFamily,
                     fontSize: 13.5,
                     fontWeight: FontWeight.bold,
                     color: Color(0xFF1E3A8A),
                   ),
                 ),
-                const SizedBox(height: 2),
+                SizedBox(height: 2),
                 Text(
-                  _isScanning
-                      ? 'Arahkan kamera ke kode pengambilan untuk memverifikasi pesanan.'
-                      : 'Minta pelanggan menunjukkan QR pengambilan, lalu pindai untuk menyelesaikan pesanan.',
-                  style: const TextStyle(
+                  'Minta pelanggan menunjukkan QR pengambilan, lalu pindai untuk menyelesaikan pesanan.',
+                  style: TextStyle(
                     fontFamily: AppTheme.bodyFontFamily,
                     fontSize: 11.5,
                     color: Color(0xFF64748B),
@@ -275,213 +375,6 @@ class _SellerPickupConfirmationPageState
     );
   }
 
-  Widget _buildScannerActiveCard() {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: const Color(0xFF0F172A),
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Column(
-        children: [
-          // Top Header Inside
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              const Text(
-                'Pemindai QR',
-                style: TextStyle(
-                  fontFamily: AppTheme.headingFontFamily,
-                  fontSize: 14,
-                  fontWeight: FontWeight.bold,
-                  color: Colors.white,
-                ),
-              ),
-              Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.15),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: const Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(Icons.qr_code_scanner_rounded,
-                        size: 13, color: Colors.white),
-                    SizedBox(width: 4),
-                    Text(
-                      'SIAP MEMINDAI',
-                      style: TextStyle(
-                        fontFamily: AppTheme.headingFontFamily,
-                        fontSize: 10,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.white,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 16),
-
-          // Active Camera Viewfinder Box
-          Container(
-            width: double.infinity,
-            height: 220,
-            decoration: BoxDecoration(
-              color: const Color(0xFF1E293B),
-              borderRadius: BorderRadius.circular(14),
-            ),
-            child: Stack(
-              alignment: Alignment.center,
-              children: [
-                // Corner Brackets
-                SizedBox(
-                  width: 170,
-                  height: 170,
-                  child: Stack(
-                    children: [
-                      // Top Left
-                      Positioned(
-                        top: 0,
-                        left: 0,
-                        child: Container(
-                          width: 32,
-                          height: 32,
-                          decoration: const BoxDecoration(
-                            border: Border(
-                              top: BorderSide(
-                                  color: Color(0xFF34D399), width: 3.5),
-                              left: BorderSide(
-                                  color: Color(0xFF34D399), width: 3.5),
-                            ),
-                          ),
-                        ),
-                      ),
-                      // Top Right
-                      Positioned(
-                        top: 0,
-                        right: 0,
-                        child: Container(
-                          width: 32,
-                          height: 32,
-                          decoration: const BoxDecoration(
-                            border: Border(
-                              top: BorderSide(
-                                  color: Color(0xFF34D399), width: 3.5),
-                              right: BorderSide(
-                                  color: Color(0xFF34D399), width: 3.5),
-                            ),
-                          ),
-                        ),
-                      ),
-                      // Bottom Left
-                      Positioned(
-                        bottom: 0,
-                        left: 0,
-                        child: Container(
-                          width: 32,
-                          height: 32,
-                          decoration: const BoxDecoration(
-                            border: Border(
-                              bottom: BorderSide(
-                                  color: Color(0xFF34D399), width: 3.5),
-                              left: BorderSide(
-                                  color: Color(0xFF34D399), width: 3.5),
-                            ),
-                          ),
-                        ),
-                      ),
-                      // Bottom Right
-                      Positioned(
-                        bottom: 0,
-                        right: 0,
-                        child: Container(
-                          width: 32,
-                          height: 32,
-                          decoration: const BoxDecoration(
-                            border: Border(
-                              bottom: BorderSide(
-                                  color: Color(0xFF34D399), width: 3.5),
-                              right: BorderSide(
-                                  color: Color(0xFF34D399), width: 3.5),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-
-                // Green Scan Line
-                Container(
-                  width: 190,
-                  height: 2,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF34D399),
-                    boxShadow: [
-                      BoxShadow(
-                        color: const Color(0xFF34D399).withValues(alpha: 0.8),
-                        blurRadius: 8,
-                        spreadRadius: 2,
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 14),
-
-          // Caption
-          const Text(
-            'Pastikan QR code terlihat jelas di dalam bingkai',
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontFamily: AppTheme.bodyFontFamily,
-              fontSize: 11.5,
-              color: Colors.white70,
-            ),
-          ),
-          const SizedBox(height: 10),
-
-          // Torch Toggle
-          InkWell(
-            onTap: () {
-              setState(() {
-                _isTorchOn = !_isTorchOn;
-              });
-            },
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  _isTorchOn
-                      ? Icons.flashlight_on_rounded
-                      : Icons.flashlight_on_outlined,
-                  size: 16,
-                  color: const Color(0xFF34D399),
-                ),
-                const SizedBox(width: 6),
-                Text(
-                  _isTorchOn ? 'Matikan senter' : 'Nyalakan senter',
-                  style: const TextStyle(
-                    fontFamily: AppTheme.headingFontFamily,
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.bold,
-                    color: Color(0xFF34D399),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
   Widget _buildOrderDetailCard() {
     return Container(
       padding: const EdgeInsets.all(16),
@@ -517,16 +410,16 @@ class _SellerPickupConfirmationPageState
                 padding:
                     const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFEEF2FF),
+                  color: const Color(0xFFDCFCE7),
                   borderRadius: BorderRadius.circular(12),
                 ),
-                child: const Text(
-                  'MENUNGGU KONFIRMASI',
-                  style: TextStyle(
+                child: Text(
+                  widget.order.status.label.toUpperCase(),
+                  style: const TextStyle(
                     fontFamily: AppTheme.headingFontFamily,
                     fontSize: 9.5,
                     fontWeight: FontWeight.bold,
-                    color: Color(0xFF1E3A8A),
+                    color: Color(0xFF047857),
                   ),
                 ),
               ),
@@ -572,7 +465,7 @@ class _SellerPickupConfirmationPageState
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      'Total Pengambilan ${widget.order.weightKg}Kg',
+                      'Total Pengambilan ${widget.order.weightKg}Kg • ${widget.order.buyerName}',
                       style: const TextStyle(
                         fontFamily: AppTheme.bodyFontFamily,
                         fontSize: 12,
@@ -582,11 +475,20 @@ class _SellerPickupConfirmationPageState
                   ],
                 ),
               ),
+              Text(
+                widget.order.formattedPrice,
+                style: const TextStyle(
+                  fontFamily: AppTheme.headingFontFamily,
+                  fontSize: 14,
+                  fontWeight: FontWeight.bold,
+                  color: Color(0xFF047857),
+                ),
+              ),
             ],
           ),
           const SizedBox(height: 12),
 
-          // Bottom Row
+          // Bottom Info Row
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
@@ -609,6 +511,31 @@ class _SellerPickupConfirmationPageState
               ),
             ],
           ),
+          if (widget.order.pickupTime.isNotEmpty) ...[
+            const SizedBox(height: 4),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                const Text(
+                  'Batas waktu',
+                  style: TextStyle(
+                    fontFamily: AppTheme.bodyFontFamily,
+                    fontSize: 12.5,
+                    color: Color(0xFF64748B),
+                  ),
+                ),
+                Text(
+                  widget.order.pickupTime,
+                  style: const TextStyle(
+                    fontFamily: AppTheme.bodyFontFamily,
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                    color: Color(0xFF047857),
+                  ),
+                ),
+              ],
+            ),
+          ],
         ],
       ),
     );
@@ -641,15 +568,14 @@ class _SellerPickupConfirmationPageState
           children: [
             Expanded(
               child: SingleChildScrollView(
+                physics: const BouncingScrollPhysics(),
                 padding: const EdgeInsets.all(16.0),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     _buildTopNotice(),
                     const SizedBox(height: 14),
-                    _isScanning
-                        ? _buildScannerActiveCard()
-                        : _buildScannerIdleCard(),
+                    _buildScannerIdleCard(),
                     const SizedBox(height: 14),
                     _buildOrderDetailCard(),
                   ],
@@ -673,25 +599,15 @@ class _SellerPickupConfirmationPageState
                     width: double.infinity,
                     height: 48,
                     child: ElevatedButton.icon(
-                      onPressed: _isScanning
-                          ? _completeOrder
-                          : () {
-                              setState(() {
-                                _isScanning = true;
-                              });
-                            },
-                      icon: Icon(
-                        _isScanning
-                            ? Icons.check_circle_outline_rounded
-                            : Icons.qr_code_scanner_rounded,
+                      onPressed: _navigateToScanner,
+                      icon: const Icon(
+                        Icons.qr_code_scanner_rounded,
                         color: Colors.white,
                         size: 18,
                       ),
-                      label: Text(
-                        _isScanning
-                            ? 'Konfirmasi Pesanan Diambil'
-                            : 'Mulai Pindai QR',
-                        style: const TextStyle(
+                      label: const Text(
+                        'Mulai Pindai QR',
+                        style: TextStyle(
                           fontFamily: AppTheme.headingFontFamily,
                           fontSize: 14,
                           fontWeight: FontWeight.bold,

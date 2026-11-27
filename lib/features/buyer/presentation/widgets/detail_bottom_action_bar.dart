@@ -50,34 +50,38 @@ class DetailBottomActionBar extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 2),
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.baseline,
-                    textBaseline: TextBaseline.alphabetic,
-                    children: [
-                      Text(
-                        product.isFree
-                            ? 'Gratis'
-                            : _formatNumber(totalPrice),
-                        style: const TextStyle(
-                          fontFamily: AppTheme.headingFontFamily,
-                          fontSize: 24,
-                          fontWeight: FontWeight.w900,
-                          color: Color(0xFF047857),
-                        ),
-                      ),
-                      if (!product.isFree) ...[
-                        const SizedBox(width: 2),
-                        const Text(
-                          '/Kg',
-                          style: TextStyle(
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.baseline,
+                      textBaseline: TextBaseline.alphabetic,
+                      children: [
+                        Text(
+                          product.isFree
+                              ? 'Gratis'
+                              : _formatNumber(totalPrice),
+                          style: const TextStyle(
                             fontFamily: AppTheme.headingFontFamily,
-                            fontSize: 12,
-                            fontWeight: FontWeight.bold,
-                            color: AppTheme.neutralColor,
+                            fontSize: 24,
+                            fontWeight: FontWeight.w900,
+                            color: Color(0xFF047857),
                           ),
                         ),
+                        if (!product.isFree) ...[
+                          const SizedBox(width: 2),
+                          const Text(
+                            '/Kg',
+                            style: TextStyle(
+                              fontFamily: AppTheme.headingFontFamily,
+                              fontSize: 12,
+                              fontWeight: FontWeight.bold,
+                              color: AppTheme.neutralColor,
+                            ),
+                          ),
+                        ],
                       ],
-                    ],
+                    ),
                   ),
                   const SizedBox(height: 2),
                   Text(
@@ -144,21 +148,25 @@ class DetailBottomActionBar extends StatelessWidget {
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(10),
                         ),
-                        padding: EdgeInsets.zero,
+                        padding: const EdgeInsets.symmetric(horizontal: 6),
                       ),
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: const [
-                          Text(
-                            'Pesan / Ambil',
-                            style: TextStyle(
-                              fontFamily: AppTheme.headingFontFamily,
-                              fontSize: 13,
-                              fontWeight: FontWeight.bold,
+                          Flexible(
+                            child: Text(
+                              'Pesan / Ambil',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontFamily: AppTheme.headingFontFamily,
+                                fontSize: 13,
+                                fontWeight: FontWeight.bold,
+                              ),
                             ),
                           ),
-                          SizedBox(width: 6),
-                          Icon(Icons.arrow_forward_rounded, size: 16),
+                          SizedBox(width: 4),
+                          Icon(Icons.arrow_forward_rounded, size: 15),
                         ],
                       ),
                     ),

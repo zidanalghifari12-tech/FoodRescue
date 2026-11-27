@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:foodrescue/core/data/mock/repository_registry.dart';
 import 'package:foodrescue/features/home/models/feed_category_model.dart';
 import 'package:foodrescue/features/home/models/feed_product_model.dart';
+import 'package:foodrescue/features/home/models/product_ui_mapper.dart';
 
 class DummyFeedData {
   DummyFeedData._();
@@ -53,102 +55,18 @@ class DummyFeedData {
     'Dedak & Bekatul',
   ];
 
-  static final List<FeedProduct> products = [
-    const FeedProduct(
-      id: 'prod_1',
-      sellerName: 'Pabrik Tahu',
-      name: 'Ampas Tahu Basah Segar (Pabrik...',
-      category: 'Ampas Tahu',
-      stock: '5 kg',
-      price: 800,
-      priceUnit: '/kg',
-      distanceKm: 2.4,
-      status: 'Tersedia',
-      isFavorite: false,
-      isFree: false,
-      readyTime: 'Siap Ambil Hari Ini',
-      placeholderIcon: Icons.grain_rounded,
-      placeholderColor: Color(0xFFFEF3C7),
-    ),
-    const FeedProduct(
-      id: 'prod_2',
-      sellerName: 'Toko Sayur Ibu Ida',
-      name: 'Sisa Sayuran Hijau & Kol Supermarket',
-      category: 'Sayur & Buah',
-      stock: '3 kg',
-      price: 500,
-      priceUnit: '/kg',
-      distanceKm: 3.1,
-      status: 'Segera',
-      isFavorite: false,
-      isFree: false,
-      readyTime: 'Segar (<12 Jam)',
-      placeholderIcon: Icons.eco_rounded,
-      placeholderColor: Color(0xFFDCFCE7),
-    ),
-    const FeedProduct(
-      id: 'prod_3',
-      sellerName: 'Dago Bakery',
-      name: 'Roti Gandum & Kulit Bakery Afkir',
-      category: 'Roti & Bakery',
-      stock: '2 Kantong',
-      price: 1200,
-      priceUnit: '',
-      distanceKm: 4.5,
-      status: 'Tersedia',
-      isFavorite: false,
-      isFree: false,
-      readyTime: 'Siap Ambil Hari Ini',
-      placeholderIcon: Icons.bakery_dining_rounded,
-      placeholderColor: Color(0xFFFFEDD5),
-    ),
-    const FeedProduct(
-      id: 'prod_4',
-      sellerName: 'Dapur MBG',
-      name: 'Sisa Nasi MBG',
-      category: 'Sisa Nasi & Dapur',
-      stock: '4 Kantong Plastik',
-      price: 1000,
-      priceUnit: '',
-      distanceKm: 1.8,
-      status: 'Tersedia',
-      isFavorite: false,
-      isFree: false,
-      readyTime: 'Siap Ambil Hari Ini',
-      placeholderIcon: Icons.rice_bowl_rounded,
-      placeholderColor: Color(0xFFE2E8F0),
-    ),
-    const FeedProduct(
-      id: 'prod_5',
-      sellerName: 'Kelapa Jaya',
-      name: 'Ampas Kelapa Peras Murni',
-      category: 'Ampas Kelapa',
-      stock: '8 kg',
-      price: 0,
-      priceUnit: ' (Gratis)',
-      distanceKm: 2.1,
-      status: 'Tersedia',
-      isFavorite: false,
-      isFree: true,
-      readyTime: 'Siap Ambil Hari Ini',
-      placeholderIcon: Icons.spa_rounded,
-      placeholderColor: Color(0xFFCCFBF1),
-    ),
-    const FeedProduct(
-      id: 'prod_6',
-      sellerName: 'Gilingan Beras Makmur',
-      name: 'Dedak & Bekatul Halus Segar',
-      category: 'Dedak & Bekatul',
-      stock: '15 kg',
-      price: 1500,
-      priceUnit: '/kg',
-      distanceKm: 6.2,
-      status: 'Tersedia',
-      isFavorite: false,
-      isFree: false,
-      readyTime: 'Siap Ambil Hari Ini',
-      placeholderIcon: Icons.grass_rounded,
-      placeholderColor: Color(0xFFF3E8FF),
-    ),
-  ];
+  /// Shared catalog view backed by [ProductRepository] so Buyer and Seller
+  /// read from the same product source.
+  static List<FeedProduct> get products {
+    final repo = RepositoryRegistry.instance.productRepository;
+    return repo
+        .getBuyerCatalogSync()
+        .map(
+          (p) => ProductUiMapper.toFeedProduct(
+            p,
+            isFavorite: repo.isFavoriteSync(p.id),
+          ),
+        )
+        .toList();
+  }
 }

@@ -1,16 +1,29 @@
 import 'package:flutter/material.dart';
+import 'package:foodrescue/core/domain/models/user_model.dart' as domain;
+import 'package:foodrescue/core/notifications/app_notification_manager.dart';
+import 'package:foodrescue/core/notifications/notification_center_sheet.dart';
 import 'package:foodrescue/core/theme/app_theme.dart';
+import 'package:foodrescue/features/auth/presentation/widgets/role_access_guard.dart';
+import 'package:foodrescue/features/seller/data/seller_chat_manager.dart';
 import 'package:foodrescue/features/seller/data/seller_product_manager.dart';
 import 'package:foodrescue/features/seller/data/seller_profile_manager.dart';
+import 'package:foodrescue/features/seller/data/seller_transaction_manager.dart';
+import 'package:foodrescue/features/seller/presentation/pages/add_edit_product_page.dart';
+import 'package:foodrescue/features/seller/presentation/pages/seller_chat_list_page.dart';
+import 'package:foodrescue/features/seller/presentation/pages/seller_incoming_order_page.dart';
+import 'package:foodrescue/features/seller/presentation/pages/seller_pickup_confirmation_page.dart';
+import 'package:foodrescue/features/seller/presentation/pages/seller_transaction_history_page.dart';
 
 class SellerDashboardPage extends StatefulWidget {
-  final VoidCallback onAddProductTap;
-  final VoidCallback onOrdersTap;
+  final VoidCallback? onAddProductTap;
+  final VoidCallback? onOrdersTap;
+  final bool showAppBar;
 
   const SellerDashboardPage({
     super.key,
-    required this.onAddProductTap,
-    required this.onOrdersTap,
+    this.onAddProductTap,
+    this.onOrdersTap,
+    this.showAppBar = false,
   });
 
   @override
@@ -20,13 +33,45 @@ class SellerDashboardPage extends StatefulWidget {
 class _SellerDashboardPageState extends State<SellerDashboardPage> {
   final SellerProfileManager _sellerManager = SellerProfileManager();
   final SellerProductManager _productManager = SellerProductManager();
+  final SellerTransactionManager _transactionManager =
+      SellerTransactionManager();
+  final SellerChatManager _chatManager = SellerChatManager();
+  final AppNotificationManager _notificationManager = AppNotificationManager();
+
+  void _openAddProduct() {
+    if (widget.onAddProductTap != null) {
+      widget.onAddProductTap!();
+      return;
+    }
+    Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => const AddEditProductPage()),
+    );
+  }
+
+  void _openOrders() {
+    if (widget.onOrdersTap != null) {
+      widget.onOrdersTap!();
+      return;
+    }
+    Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => const SellerTransactionHistoryPage()),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: Listenable.merge([_sellerManager, _productManager]),
+    final content = AnimatedBuilder(
+      animation: Listenable.merge([
+        _sellerManager,
+        _productManager,
+        _transactionManager,
+        _chatManager,
+        _notificationManager,
+      ]),
       builder: (context, _) {
         final profile = _sellerManager.profile;
+        final unreadNotifications =
+            _notificationManager.unreadCountForRole(domain.UserRole.seller);
 
         return SingleChildScrollView(
           physics: const BouncingScrollPhysics(),
@@ -34,6 +79,59 @@ class _SellerDashboardPageState extends State<SellerDashboardPage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              if (unreadNotifications > 0 || _chatManager.unreadCount > 0) ...[
+                InkWell(
+                  key: const Key('seller_dashboard_notification_banner'),
+                  onTap: () => showNotificationCenterSheet(
+                    context,
+                    role: domain.UserRole.seller,
+                    onOrdersTap: _openOrders,
+                    onChatTap: () => Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => const SellerChatListPage(),
+                      ),
+                    ),
+                  ),
+                  borderRadius: BorderRadius.circular(12),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 10,
+                    ),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF0FDF4),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: const Color(0xFFBBF7D0)),
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(
+                          Icons.notifications_active_outlined,
+                          color: Color(0xFF047857),
+                          size: 20,
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            '$unreadNotifications notifikasi aktivitas • ${_chatManager.unreadCount} pesan chat belum dibaca',
+                            style: const TextStyle(
+                              fontFamily: AppTheme.headingFontFamily,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: Color(0xFF065F46),
+                            ),
+                          ),
+                        ),
+                        const Icon(
+                          Icons.chevron_right_rounded,
+                          color: Color(0xFF047857),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+              ],
               // Header Profil Toko & Status Buka
               Container(
                 padding: const EdgeInsets.all(16),
@@ -153,8 +251,8 @@ class _SellerDashboardPageState extends State<SellerDashboardPage> {
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
-                        children: const [
-                          Text(
+                        children: [
+                          const Text(
                             'Dampak Food Rescue Anda',
                             style: TextStyle(
                               fontFamily: AppTheme.headingFontFamily,
@@ -163,10 +261,10 @@ class _SellerDashboardPageState extends State<SellerDashboardPage> {
                               color: Colors.white,
                             ),
                           ),
-                          SizedBox(height: 4),
+                          const SizedBox(height: 4),
                           Text(
-                            'Anda telah menyelamatkan 18.5 Kg surplus makanan dari potensi terbuang bulan ini!',
-                            style: TextStyle(
+                            'Anda telah menyelamatkan ${_transactionManager.totalRescuedKg} Kg surplus pangan dari potensi terbuang.',
+                            style: const TextStyle(
                               fontFamily: AppTheme.bodyFontFamily,
                               fontSize: 12,
                               color: Color(0xFFE2E8F0),
@@ -207,8 +305,8 @@ class _SellerDashboardPageState extends State<SellerDashboardPage> {
                   ),
                   const SizedBox(width: 10),
                   _buildStatCard(
-                    title: 'Pesanan Hari Ini',
-                    value: '6 Selesai',
+                    title: 'Pesanan Selesai',
+                    value: '${_transactionManager.completedCount} Selesai',
                     icon: Icons.shopping_bag_outlined,
                     color: const Color(0xFFD97706),
                     bgColor: const Color(0xFFFEF3C7),
@@ -216,10 +314,67 @@ class _SellerDashboardPageState extends State<SellerDashboardPage> {
                   const SizedBox(width: 10),
                   _buildStatCard(
                     title: 'Pendapatan',
-                    value: 'Rp 64.000',
+                    value: _transactionManager.formattedTotalNetIncome,
                     icon: Icons.account_balance_wallet_outlined,
                     color: const Color(0xFF0284C7),
                     bgColor: const Color(0xFFE0F2FE),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              // Metrik Lanjutan Penjual
+              Row(
+                children: [
+                  _buildStatCard(
+                    title: 'Total Produk',
+                    value: '${_productManager.totalCount} Item',
+                    icon: Icons.storefront_outlined,
+                    color: const Color(0xFF0F766E),
+                    bgColor: const Color(0xFFCCFBF1),
+                  ),
+                  const SizedBox(width: 10),
+                  _buildStatCard(
+                    title: 'Stok Habis',
+                    value: '${_productManager.outOfStockCount} Produk',
+                    icon: Icons.production_quantity_limits_outlined,
+                    color: const Color(0xFFDC2626),
+                    bgColor: const Color(0xFFFEE2E2),
+                  ),
+                  const SizedBox(width: 10),
+                  _buildStatCard(
+                    title: 'Chat Baru',
+                    value: '${_chatManager.unreadCount} Pesan',
+                    icon: Icons.chat_bubble_outline_rounded,
+                    color: const Color(0xFF7C3AED),
+                    bgColor: const Color(0xFFEDE9FE),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  _buildStatCard(
+                    title: 'Pesanan Masuk',
+                    value: '${_transactionManager.incomingCount} Baru',
+                    icon: Icons.inbox_outlined,
+                    color: const Color(0xFF2563EB),
+                    bgColor: const Color(0xFFDBEAFE),
+                  ),
+                  const SizedBox(width: 10),
+                  _buildStatCard(
+                    title: 'Diproses',
+                    value: '${_transactionManager.processingCount} Order',
+                    icon: Icons.hourglass_bottom_rounded,
+                    color: const Color(0xFFD97706),
+                    bgColor: const Color(0xFFFEF3C7),
+                  ),
+                  const SizedBox(width: 10),
+                  _buildStatCard(
+                    title: 'Siap Diambil',
+                    value: '${_transactionManager.waitingPickupCount} Order',
+                    icon: Icons.qr_code_2_rounded,
+                    color: const Color(0xFF047857),
+                    bgColor: const Color(0xFFDCFCE7),
                   ),
                 ],
               ),
@@ -243,7 +398,7 @@ class _SellerDashboardPageState extends State<SellerDashboardPage> {
                     child: SizedBox(
                       height: 46,
                       child: ElevatedButton.icon(
-                        onPressed: widget.onAddProductTap,
+                        onPressed: _openAddProduct,
                         icon: const Icon(Icons.add_circle_outline_rounded, size: 18),
                         label: const Text(
                           'Upload Surplus',
@@ -268,8 +423,23 @@ class _SellerDashboardPageState extends State<SellerDashboardPage> {
                     child: SizedBox(
                       height: 46,
                       child: OutlinedButton.icon(
-                        onPressed: widget.onOrdersTap,
-                        icon: const Icon(Icons.qr_code_scanner_rounded, size: 18),
+                        onPressed: () {
+                          final waiting =
+                              _transactionManager.getFiltered('Perlu Diambil');
+                          if (waiting.isNotEmpty) {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => SellerPickupConfirmationPage(
+                                    order: waiting.first),
+                              ),
+                            );
+                          } else {
+                            _openOrders();
+                          }
+                        },
+                        icon:
+                            const Icon(Icons.qr_code_scanner_rounded, size: 18),
                         label: const Text(
                           'Scan QR Pesanan',
                           style: TextStyle(
@@ -291,6 +461,186 @@ class _SellerDashboardPageState extends State<SellerDashboardPage> {
                   ),
                 ],
               ),
+              const SizedBox(height: 20),
+
+              if (_transactionManager.incomingCount > 0) ...[
+                InkWell(
+                  onTap: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => const SellerIncomingOrderPage(),
+                      ),
+                    );
+                  },
+                  borderRadius: BorderRadius.circular(14),
+                  child: Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFEEF2FF),
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: const Color(0xFFC7D2FE)),
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(Icons.notifications_active_rounded,
+                            color: Color(0xFF1E3A8A)),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            '${_transactionManager.incomingCount} Pesanan Masuk Menunggu Konfirmasi',
+                            style: const TextStyle(
+                              fontFamily: AppTheme.headingFontFamily,
+                              fontSize: 13,
+                              fontWeight: FontWeight.bold,
+                              color: Color(0xFF1E3A8A),
+                            ),
+                          ),
+                        ),
+                        const Icon(Icons.chevron_right_rounded,
+                            color: Color(0xFF1E3A8A)),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+              ],
+
+              // Pesanan Menunggu Pengambilan
+              if (_transactionManager.waitingPickupCount > 0) ...[
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const Expanded(
+                      child: Text(
+                        'Pesanan Menunggu Pengambilan',
+                        style: TextStyle(
+                          fontFamily: AppTheme.headingFontFamily,
+                          fontSize: 15,
+                          fontWeight: FontWeight.bold,
+                          color: AppTheme.neutralColor,
+                        ),
+                      ),
+                    ),
+                    GestureDetector(
+                      onTap: _openOrders,
+                      child: const Text(
+                        'Lihat Semua',
+                        style: TextStyle(
+                          fontFamily: AppTheme.headingFontFamily,
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.bold,
+                          color: Color(0xFF047857),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                ..._transactionManager
+                    .getFiltered('Perlu Diambil')
+                    .take(2)
+                    .map((order) => Container(
+                          margin: const EdgeInsets.only(bottom: 10),
+                          padding: const EdgeInsets.all(14),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(color: const Color(0xFFE2E8F0)),
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withValues(alpha: 0.02),
+                                blurRadius: 6,
+                                offset: const Offset(0, 2),
+                              ),
+                            ],
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Row(
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Text(
+                                    order.id,
+                                    style: const TextStyle(
+                                      fontFamily: AppTheme.headingFontFamily,
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.bold,
+                                      color: AppTheme.neutralColor,
+                                    ),
+                                  ),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 8, vertical: 3),
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFFDCFCE7),
+                                      borderRadius: BorderRadius.circular(12),
+                                    ),
+                                    child: const Text(
+                                      'SIAP DIAMBIL',
+                                      style: TextStyle(
+                                        fontFamily: AppTheme.headingFontFamily,
+                                        fontSize: 9.5,
+                                        fontWeight: FontWeight.bold,
+                                        color: Color(0xFF047857),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 8),
+                              Text(
+                                '${order.buyerName} • ${order.formattedItemAndWeight}',
+                                style: const TextStyle(
+                                  fontFamily: AppTheme.bodyFontFamily,
+                                  fontSize: 12.5,
+                                  color: Color(0xFF475569),
+                                ),
+                              ),
+                              const SizedBox(height: 10),
+                              SizedBox(
+                                height: 38,
+                                child: ElevatedButton.icon(
+                                  onPressed: () {
+                                    Navigator.push(
+                                      context,
+                                      MaterialPageRoute(
+                                        builder: (_) =>
+                                            SellerPickupConfirmationPage(
+                                                order: order),
+                                      ),
+                                    );
+                                  },
+                                  icon: const Icon(
+                                    Icons.check_circle_outline_rounded,
+                                    size: 16,
+                                    color: Colors.white,
+                                  ),
+                                  label: const Text(
+                                    'Konfirmasi Diambil',
+                                    style: TextStyle(
+                                      fontFamily: AppTheme.headingFontFamily,
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.bold,
+                                      color: Colors.white,
+                                    ),
+                                  ),
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: const Color(0xFF047857),
+                                    elevation: 0,
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(10),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        )),
+                const SizedBox(height: 12),
+              ],
               const SizedBox(height: 24),
 
               // Daftar Surplus Aktif
@@ -307,7 +657,7 @@ class _SellerDashboardPageState extends State<SellerDashboardPage> {
                     ),
                   ),
                   GestureDetector(
-                    onTap: widget.onAddProductTap,
+                    onTap: _openAddProduct,
                     child: const Text(
                       'Lihat Semua',
                       style: TextStyle(
@@ -363,7 +713,7 @@ class _SellerDashboardPageState extends State<SellerDashboardPage> {
                   return Padding(
                     padding: const EdgeInsets.only(bottom: 10),
                     child: InkWell(
-                      onTap: widget.onAddProductTap,
+                      onTap: _openAddProduct,
                       borderRadius: BorderRadius.circular(14),
                       child: _buildSurplusItem(
                         name: product.name,
@@ -383,6 +733,30 @@ class _SellerDashboardPageState extends State<SellerDashboardPage> {
           ),
         );
       },
+    );
+
+    return RoleAccessGuard(
+      requiredRole: domain.UserRole.seller,
+      featureLabel: 'Dashboard Penjual',
+      child: widget.showAppBar
+          ? Scaffold(
+              backgroundColor: AppTheme.backgroundColor,
+              appBar: AppBar(
+                backgroundColor: Colors.white,
+                foregroundColor: AppTheme.neutralColor,
+                elevation: 0,
+                title: const Text(
+                  'Ringkasan Dashboard Penjual',
+                  style: TextStyle(
+                    fontFamily: AppTheme.headingFontFamily,
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
+              body: SafeArea(child: content),
+            )
+          : content,
     );
   }
 

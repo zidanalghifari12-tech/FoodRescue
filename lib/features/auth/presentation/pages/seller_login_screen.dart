@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:foodrescue/core/theme/app_theme.dart';
+import 'package:foodrescue/features/auth/data/auth_manager.dart';
+import 'package:foodrescue/features/auth/models/auth_user_model.dart';
 import 'package:foodrescue/features/auth/presentation/pages/auth_screen.dart';
 import 'package:foodrescue/features/auth/presentation/pages/seller_otp_verification_screen.dart';
 import 'package:foodrescue/features/auth/presentation/pages/seller_register_screen.dart';
 import 'package:foodrescue/features/auth/presentation/widgets/app_logo_header.dart';
+import 'package:foodrescue/features/seller/presentation/pages/seller_main_screen.dart';
 
 class SellerLoginScreen extends StatefulWidget {
   const SellerLoginScreen({super.key});
@@ -46,6 +49,32 @@ class _SellerLoginScreenState extends State<SellerLoginScreen> {
           : rawNumber;
       final fullPhoneNumber = '+62 $cleanNumber';
 
+      final existing = AuthManager().findAccount(fullPhoneNumber);
+      if (existing == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Nomor WhatsApp belum terdaftar sebagai Penjual. Silakan daftar toko terlebih dahulu.',
+            ),
+            backgroundColor: Color(0xFFEF4444),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+        return;
+      }
+      if (existing.role == UserRole.buyer) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Nomor WhatsApp ini terdaftar sebagai akun Pembeli. Silakan masuk melalui alur Pembeli.',
+            ),
+            backgroundColor: Color(0xFFEF4444),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+        return;
+      }
+
       Navigator.of(context).push(
         MaterialPageRoute(
           builder: (_) => SellerOtpVerificationScreen(
@@ -56,14 +85,26 @@ class _SellerLoginScreenState extends State<SellerLoginScreen> {
     }
   }
 
-  void _handleSocialLogin(String provider) {
+  Future<void> _handleSocialLogin(String provider) async {
+    final res = await AuthManager().loginWithGoogle(
+      expectedRole: UserRole.seller,
+    );
+    if (!mounted) return;
+    if (res.success) {
+      Navigator.of(context).pushAndRemoveUntil(
+        MaterialPageRoute(builder: (_) => const SellerMainScreen()),
+        (route) => false,
+      );
+      return;
+    }
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
-          'Simulasi: Masuk penjual dengan $provider...',
+          res.errorMessage ??
+              'Simulasi: Masuk penjual dengan $provider belum tersedia untuk akun ini.',
           style: const TextStyle(fontFamily: AppTheme.bodyFontFamily),
         ),
-        backgroundColor: AppTheme.primaryColor,
+        backgroundColor: const Color(0xFF64748B),
         behavior: SnackBarBehavior.floating,
       ),
     );

@@ -1,9 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:foodrescue/core/theme/app_theme.dart';
+import 'package:foodrescue/features/auth/models/auth_user_model.dart';
 import 'package:foodrescue/features/auth/presentation/pages/buyer_register_screen.dart';
 import 'package:foodrescue/features/auth/presentation/pages/seller_register_screen.dart';
-
-enum UserRole { buyer, seller }
 
 class RoleSelection extends StatefulWidget {
   final VoidCallback onSwitchToLogin;

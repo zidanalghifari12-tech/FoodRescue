@@ -48,8 +48,11 @@ class SellerChatMessage {
 
 class SellerConversationModel {
   final String id;
+  final String buyerId;
+  final String sellerId;
   final String buyerName;
   final String buyerAvatar;
+  final String? relatedProductId;
   final String productName;
   final String productWeight;
   final int productPrice;
@@ -70,8 +73,11 @@ class SellerConversationModel {
 
   const SellerConversationModel({
     required this.id,
+    this.buyerId = '',
+    this.sellerId = '',
     required this.buyerName,
     this.buyerAvatar = 'assets/images/vegetables.png',
+    this.relatedProductId,
     required this.productName,
     required this.productWeight,
     this.productPrice = 1000,
@@ -95,8 +101,11 @@ class SellerConversationModel {
 
   SellerConversationModel copyWith({
     String? id,
+    String? buyerId,
+    String? sellerId,
     String? buyerName,
     String? buyerAvatar,
+    String? relatedProductId,
     String? productName,
     String? productWeight,
     int? productPrice,
@@ -117,8 +126,11 @@ class SellerConversationModel {
   }) {
     return SellerConversationModel(
       id: id ?? this.id,
+      buyerId: buyerId ?? this.buyerId,
+      sellerId: sellerId ?? this.sellerId,
       buyerName: buyerName ?? this.buyerName,
       buyerAvatar: buyerAvatar ?? this.buyerAvatar,
+      relatedProductId: relatedProductId ?? this.relatedProductId,
       productName: productName ?? this.productName,
       productWeight: productWeight ?? this.productWeight,
       productPrice: productPrice ?? this.productPrice,

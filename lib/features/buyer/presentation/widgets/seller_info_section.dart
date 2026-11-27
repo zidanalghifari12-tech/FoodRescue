@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:foodrescue/core/theme/app_theme.dart';
 import 'package:foodrescue/features/home/models/feed_product_model.dart';
+import 'package:foodrescue/features/rating/data/rating_manager.dart';
+import 'package:foodrescue/features/rating/presentation/widgets/rating_bottom_sheet.dart';
 
 class SellerInfoSection extends StatelessWidget {
   final FeedProduct product;
@@ -49,14 +51,62 @@ class SellerInfoSection extends StatelessWidget {
               ),
               const SizedBox(width: 12),
               Expanded(
-                child: Text(
-                  product.sellerName,
-                  style: const TextStyle(
-                    fontFamily: AppTheme.headingFontFamily,
-                    fontSize: 14.5,
-                    fontWeight: FontWeight.bold,
-                    color: AppTheme.neutralColor,
-                  ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      product.sellerName,
+                      style: const TextStyle(
+                        fontFamily: AppTheme.headingFontFamily,
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.bold,
+                        color: AppTheme.neutralColor,
+                      ),
+                    ),
+                    if (product.sellerId.isNotEmpty)
+                      ListenableBuilder(
+                        listenable: RatingManager(),
+                        builder: (context, _) {
+                          final summary = RatingManager()
+                              .getSellerRatingSummary(product.sellerId);
+                          if (!summary.hasReviews) {
+                            return const SizedBox.shrink();
+                          }
+                          return Padding(
+                            padding: const EdgeInsets.only(top: 3),
+                            child: InkWell(
+                              onTap: () =>
+                                  RatingBottomSheet.showSellerReviewsModal(
+                                context,
+                                storeName: product.sellerName,
+                                sellerId: product.sellerId,
+                              ),
+                              borderRadius: BorderRadius.circular(6),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const Icon(
+                                    Icons.star_rounded,
+                                    size: 14,
+                                    color: Color(0xFFF59E0B),
+                                  ),
+                                  const SizedBox(width: 3),
+                                  Text(
+                                    '${summary.averageRating.toStringAsFixed(1)} (${summary.reviewCount} ulasan)',
+                                    style: const TextStyle(
+                                      fontFamily: AppTheme.bodyFontFamily,
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w600,
+                                      color: Color(0xFF475569),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                  ],
                 ),
               ),
               Container(

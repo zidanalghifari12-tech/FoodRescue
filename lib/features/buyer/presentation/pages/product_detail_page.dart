@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:foodrescue/core/theme/app_theme.dart';
 import 'package:foodrescue/features/buyer/data/cart_manager.dart';
 import 'package:foodrescue/features/buyer/presentation/pages/cart_page.dart';
@@ -7,6 +8,8 @@ import 'package:foodrescue/features/buyer/presentation/widgets/pickup_guide_sect
 import 'package:foodrescue/features/buyer/presentation/widgets/product_gallery_header.dart';
 import 'package:foodrescue/features/buyer/presentation/widgets/product_info_section.dart';
 import 'package:foodrescue/features/buyer/presentation/widgets/seller_info_section.dart';
+import 'package:foodrescue/features/chat/data/chat_manager.dart';
+import 'package:foodrescue/features/chat/presentation/pages/store_chat_page.dart';
 import 'package:foodrescue/features/home/models/feed_product_model.dart';
 import 'package:foodrescue/features/home/presentation/pages/buyer_home_screen.dart';
 import 'package:foodrescue/features/home/presentation/widgets/buyer_bottom_navigation_bar.dart';
@@ -28,12 +31,127 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
   final int _currentBottomNavIndex = 1; // Highlight 'Pesanan Saya' or matching context
 
   void _handleShare() {
+    final priceLabel = widget.product.isFree
+        ? 'Gratis'
+        : 'Rp${widget.product.price}${widget.product.priceUnit}';
+    Clipboard.setData(
+      ClipboardData(
+        text:
+            'FoodRescue: ${widget.product.name} ($priceLabel) dari ${widget.product.sellerName} - ${widget.product.locationAddress}',
+      ),
+    );
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
           'Tautan pakan "${widget.product.name}" berhasil disalin!',
         ),
         behavior: SnackBarBehavior.floating,
+      ),
+    );
+  }
+
+  void _showPickupLocationDialog() {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: Colors.white,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: const Row(
+          children: [
+            Icon(Icons.location_on_outlined, color: AppTheme.primaryColor),
+            SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                'Lokasi Pengambilan Pakan',
+                style: TextStyle(
+                  fontFamily: AppTheme.headingFontFamily,
+                  fontWeight: FontWeight.bold,
+                  fontSize: 16,
+                  color: AppTheme.neutralColor,
+                ),
+              ),
+            ),
+          ],
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              widget.product.sellerName,
+              style: const TextStyle(
+                fontFamily: AppTheme.headingFontFamily,
+                fontWeight: FontWeight.bold,
+                fontSize: 14,
+                color: AppTheme.neutralColor,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              widget.product.locationAddress,
+              style: const TextStyle(
+                fontFamily: AppTheme.bodyFontFamily,
+                fontSize: 12.5,
+                color: Color(0xFF475569),
+              ),
+            ),
+            const SizedBox(height: 10),
+            Text(
+              '${widget.product.pickupShift} (${widget.product.operatingHours})',
+              style: const TextStyle(
+                fontFamily: AppTheme.bodyFontFamily,
+                fontSize: 12,
+                color: Color(0xFF047857),
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'Perkiraan jarak: ${widget.product.distanceKm.toStringAsFixed(1)} km',
+              style: const TextStyle(
+                fontFamily: AppTheme.bodyFontFamily,
+                fontSize: 12,
+                color: Color(0xFF64748B),
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () {
+              Clipboard.setData(
+                ClipboardData(text: widget.product.locationAddress),
+              );
+              Navigator.pop(ctx);
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text('Alamat lokasi berhasil disalin!'),
+                  backgroundColor: AppTheme.primaryColor,
+                  behavior: SnackBarBehavior.floating,
+                ),
+              );
+            },
+            child: const Text(
+              'Salin Alamat',
+              style: TextStyle(
+                fontFamily: AppTheme.headingFontFamily,
+                fontWeight: FontWeight.bold,
+                color: AppTheme.primaryColor,
+              ),
+            ),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(ctx),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppTheme.primaryColor,
+              foregroundColor: Colors.white,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(8),
+              ),
+            ),
+            child: const Text('Tutup'),
+          ),
+        ],
       ),
     );
   }
@@ -58,13 +176,17 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
                   size: 22,
                 ),
                 const SizedBox(width: 10),
-                Text(
-                  'Chat dengan ${widget.product.sellerName}',
-                  style: const TextStyle(
-                    fontFamily: AppTheme.headingFontFamily,
-                    fontSize: 15,
-                    fontWeight: FontWeight.bold,
-                    color: AppTheme.neutralColor,
+                Expanded(
+                  child: Text(
+                    'Chat dengan ${widget.product.sellerName}',
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontFamily: AppTheme.headingFontFamily,
+                      fontSize: 15,
+                      fontWeight: FontWeight.bold,
+                      color: AppTheme.neutralColor,
+                    ),
                   ),
                 ),
               ],
@@ -86,10 +208,22 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
               child: ElevatedButton(
                 onPressed: () {
                   Navigator.of(ctx).pop();
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('Simulasi: Terhubung ke ruang obrolan toko!'),
-                      behavior: SnackBarBehavior.floating,
+                  final thread = ChatManager().resolveOrCreateThread(
+                    storeName: widget.product.sellerName,
+                    relatedProductId: widget.product.id,
+                    product: widget.product,
+                  );
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => StoreChatPage(
+                        threadId: thread.id,
+                        sellerId: thread.sellerId,
+                        storeName: thread.storeName,
+                        storeLocation: widget.product.locationAddress,
+                        relatedProductId: widget.product.id,
+                        product: widget.product,
+                      ),
                     ),
                   );
                 },
@@ -110,6 +244,30 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
   }
 
   void _handleOrder() {
+    if (!widget.product.isOpen) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Toko sedang tutup dan belum menerima pesanan saat ini.'),
+          backgroundColor: Color(0xFFEF4444),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
+
+    if (widget.product.maxStockKg <= 0 ||
+        widget.product.status == 'Stok Habis' ||
+        widget.product.status == 'Nonaktif') {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Stok produk ini sedang habis atau tidak tersedia.'),
+          backgroundColor: Color(0xFFEF4444),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
+
     if (_quantity > widget.product.maxStockKg) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -284,7 +442,10 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
                         const SizedBox(height: 12),
 
                         // 3. Informasi Penjual Card
-                        SellerInfoSection(product: widget.product),
+                        SellerInfoSection(
+                          product: widget.product,
+                          onLocationTap: _showPickupLocationDialog,
+                        ),
                         const SizedBox(height: 16),
 
                         // 4. Panduan & Opsi Pengambilan

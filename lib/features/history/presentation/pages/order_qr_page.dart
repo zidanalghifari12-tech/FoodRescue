@@ -14,12 +14,16 @@ class OrderQrPage extends StatelessWidget {
     required this.order,
   });
 
-  void _copyOrderCode(BuildContext context, String orderNumber) {
-    final cleanCode = orderNumber.replaceAll('#', '');
+  void _copyOrderCode(
+    BuildContext context,
+    String code, {
+    String label = 'Kode pengambilan',
+  }) {
+    final cleanCode = code.replaceAll('#', '');
     Clipboard.setData(ClipboardData(text: cleanCode));
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text('Kode pengambilan $cleanCode berhasil disalin!'),
+        content: Text('$label $cleanCode berhasil disalin!'),
         backgroundColor: AppTheme.primaryColor,
         duration: const Duration(seconds: 2),
         behavior: SnackBarBehavior.floating,
@@ -297,7 +301,7 @@ class OrderQrPage extends StatelessWidget {
                     ),
                     const SizedBox(height: 20),
 
-                    // QR Code Container with Real Dynamic QR Generator
+                    // QR Code Container with Standard QR Generator (Active only on readyForPickup)
                     Stack(
                       alignment: Alignment.center,
                       children: [
@@ -308,14 +312,24 @@ class OrderQrPage extends StatelessWidget {
                             borderRadius: BorderRadius.circular(16),
                             border: Border.all(color: const Color(0xFFE2E8F0)),
                           ),
-                          child: Opacity(
-                            opacity: isQrActive ? 1.0 : 0.45,
-                            child: DynamicQrCode(
-                              data: currentOrder.orderNumber,
-                              size: 190,
-                              darkColor: const Color(0xFF0F172A),
-                            ),
-                          ),
+                          child: isQrActive && currentOrder.qrPayload.isNotEmpty
+                              ? DynamicQrCode(
+                                  data: currentOrder.qrPayload,
+                                  size: 190,
+                                  darkColor: const Color(0xFF0F172A),
+                                )
+                              : SizedBox(
+                                  width: 190,
+                                  height: 190,
+                                  child: Opacity(
+                                    opacity: 0.25,
+                                    child: Icon(
+                                      Icons.qr_code_2_rounded,
+                                      size: 140,
+                                      color: currentOrder.statusColor,
+                                    ),
+                                  ),
+                                ),
                         ),
                         if (!isQrActive)
                           Container(
@@ -339,7 +353,8 @@ class OrderQrPage extends StatelessWidget {
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 Icon(
-                                  currentOrder.orderStatus == OrderStatus.pendingConfirmation
+                                  currentOrder.orderStatus ==
+                                          OrderStatus.pendingConfirmation
                                       ? Icons.hourglass_top_rounded
                                       : Icons.lock_outline_rounded,
                                   size: 16,
@@ -347,7 +362,12 @@ class OrderQrPage extends StatelessWidget {
                                 ),
                                 const SizedBox(width: 6),
                                 Text(
-                                  'QR BELUM AKTIF',
+                                  currentOrder.orderStatus ==
+                                              OrderStatus.completed ||
+                                          currentOrder.orderStatus ==
+                                              OrderStatus.cancelled
+                                      ? 'QR TIDAK AKTIF'
+                                      : 'QR BELUM AKTIF',
                                   style: TextStyle(
                                     fontFamily: AppTheme.headingFontFamily,
                                     fontSize: 11,
@@ -366,7 +386,12 @@ class OrderQrPage extends StatelessWidget {
                     Text(
                       isQrActive
                           ? 'Pindai kode ini di toko untuk mengonfirmasi pengambilan'
-                          : 'Kode QR akan aktif secara otomatis saat pesanan siap diambil',
+                          : (currentOrder.orderStatus == OrderStatus.completed
+                              ? 'Pesanan sudah selesai dan QR pengambilan tidak lagi berlaku'
+                              : currentOrder.orderStatus ==
+                                      OrderStatus.cancelled
+                                  ? 'Pesanan dibatalkan sehingga QR tidak berlaku'
+                                  : 'Kode QR akan aktif secara otomatis saat pesanan siap diambil'),
                       style: const TextStyle(
                         fontFamily: AppTheme.bodyFontFamily,
                         fontSize: 11,
@@ -409,6 +434,54 @@ class OrderQrPage extends StatelessWidget {
                         ),
                       ),
                     ),
+                    if (isQrActive && currentOrder.pickupToken.isNotEmpty) ...[
+                      const SizedBox(height: 6),
+                      InkWell(
+                        onTap: () => _copyOrderCode(
+                          context,
+                          currentOrder.pickupToken,
+                          label: 'Token verifikasi',
+                        ),
+                        borderRadius: BorderRadius.circular(8),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 6,
+                          ),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFF0FDF4),
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(color: const Color(0xFFBBF7D0)),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(
+                                Icons.key_rounded,
+                                size: 14,
+                                color: Color(0xFF047857),
+                              ),
+                              const SizedBox(width: 6),
+                              Text(
+                                'Token: ${currentOrder.pickupToken}',
+                                style: const TextStyle(
+                                  fontFamily: AppTheme.headingFontFamily,
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.bold,
+                                  color: Color(0xFF065F46),
+                                ),
+                              ),
+                              const SizedBox(width: 6),
+                              const Icon(
+                                Icons.copy_rounded,
+                                size: 14,
+                                color: Color(0xFF047857),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               ),

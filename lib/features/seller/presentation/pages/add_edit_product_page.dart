@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:foodrescue/core/theme/app_theme.dart';
 import 'package:foodrescue/features/home/models/feed_product_model.dart';
 import 'package:foodrescue/features/seller/data/seller_product_manager.dart';
+import 'package:foodrescue/features/seller/data/seller_profile_manager.dart';
 
 class AddEditProductPage extends StatefulWidget {
   final FeedProduct? product;
@@ -88,10 +89,21 @@ class _AddEditProductPageState extends State<AddEditProductPage> {
       return;
     }
 
-    final priceInt = int.tryParse(
-          _priceController.text.replaceAll(RegExp(r'[^0-9]'), ''),
-        ) ??
-        1000;
+    final cleanedPrice = _priceController.text.replaceAll('.', '').trim();
+    final priceInt = int.tryParse(cleanedPrice) ?? 0;
+
+    if (!asDraft && _publishDirectly && _stockKg <= 0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Stok masih 0 Kg. Tambah stok atau matikan publikasi langsung.',
+          ),
+          backgroundColor: Color(0xFFDC2626),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
 
     String calculatedStatus;
     if (asDraft || !_publishDirectly) {
@@ -122,10 +134,17 @@ class _AddEditProductPageState extends State<AddEditProductPage> {
       );
       SellerProductManager().updateProduct(updated);
     } else {
+      final profile = SellerProfileManager().profile;
+      final storeName = profile.storeName.trim().isNotEmpty
+          ? profile.storeName.trim()
+          : 'Toko Mitra';
+      final storeAddress = profile.storeAddress.trim().isNotEmpty
+          ? profile.storeAddress.trim()
+          : 'Bandar Lampung';
       final newId = 'prod_${DateTime.now().millisecondsSinceEpoch}';
       final newProduct = FeedProduct(
         id: newId,
-        sellerName: 'Toko Sayur Ibu Ida',
+        sellerName: storeName,
         name: nameText.isEmpty ? 'Produk Surplus Draf' : nameText,
         category: _selectedCategory,
         price: priceInt,
@@ -140,7 +159,7 @@ class _AddEditProductPageState extends State<AddEditProductPage> {
         remainingTime: 'Sisa 4 Jam lagi',
         condition: _descriptionController.text.trim(),
         description: _descriptionController.text.trim(),
-        locationAddress: 'Caringin, Bandar Lampung',
+        locationAddress: storeAddress,
         pickupShift: 'Ambil di Tempat',
       );
       SellerProductManager().addProduct(newProduct);
@@ -656,8 +675,12 @@ class _AddEditProductPageState extends State<AddEditProductPage> {
                         ),
                       ),
                       validator: (value) {
-                        if (value == null || value.trim().isEmpty) {
+                        final trimmed = value?.trim() ?? '';
+                        if (trimmed.isEmpty) {
                           return 'Nama produk wajib diisi';
+                        }
+                        if (trimmed.length < 3) {
+                          return 'Nama produk minimal 3 karakter';
                         }
                         return null;
                       },
@@ -819,8 +842,20 @@ class _AddEditProductPageState extends State<AddEditProductPage> {
                         ),
                       ),
                       validator: (value) {
-                        if (value == null || value.trim().isEmpty) {
+                        final trimmed = value?.trim() ?? '';
+                        if (trimmed.isEmpty) {
                           return 'Harga produk wajib diisi';
+                        }
+                        if (trimmed.contains('-')) {
+                          return 'Harga tidak boleh bernilai negatif';
+                        }
+                        final cleaned = trimmed.replaceAll('.', '');
+                        if (!RegExp(r'^[0-9]+$').hasMatch(cleaned)) {
+                          return 'Masukkan harga menggunakan angka yang valid';
+                        }
+                        final parsed = int.tryParse(cleaned);
+                        if (parsed == null || parsed < 0) {
+                          return 'Masukkan harga menggunakan angka yang valid';
                         }
                         return null;
                       },

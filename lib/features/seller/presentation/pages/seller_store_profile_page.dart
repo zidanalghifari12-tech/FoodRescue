@@ -1,11 +1,16 @@
 import 'package:flutter/material.dart';
+import 'package:foodrescue/core/domain/models/user_model.dart' as domain;
 import 'package:foodrescue/core/theme/app_theme.dart';
+import 'package:foodrescue/features/auth/data/auth_manager.dart';
 import 'package:foodrescue/features/auth/presentation/pages/auth_screen.dart';
-import 'package:foodrescue/features/seller/data/seller_product_manager.dart';
+import 'package:foodrescue/features/auth/presentation/widgets/change_password_dialog.dart';
+import 'package:foodrescue/features/auth/presentation/widgets/role_access_guard.dart';
+import 'package:foodrescue/features/rating/data/rating_manager.dart';
 import 'package:foodrescue/features/seller/data/seller_profile_manager.dart';
-import 'package:foodrescue/features/seller/presentation/pages/add_edit_product_page.dart';
+import 'package:foodrescue/features/seller/data/seller_transaction_manager.dart';
 import 'package:foodrescue/features/seller/presentation/pages/seller_edit_profile_page.dart';
 import 'package:foodrescue/features/seller/presentation/pages/seller_incoming_order_page.dart';
+import 'package:foodrescue/features/seller/presentation/pages/seller_reviews_page.dart';
 
 class SellerStoreProfilePage extends StatefulWidget {
   final VoidCallback? onAddProductTap;
@@ -23,7 +28,6 @@ class SellerStoreProfilePage extends StatefulWidget {
 
 class _SellerStoreProfilePageState extends State<SellerStoreProfilePage> {
   final SellerProfileManager _sellerManager = SellerProfileManager();
-  final SellerProductManager _productManager = SellerProductManager();
 
   void _navigateToEditProfile() async {
     await Navigator.push(
@@ -65,6 +69,20 @@ class _SellerStoreProfilePageState extends State<SellerStoreProfilePage> {
           ),
         ),
         actions: [
+          TextButton(
+            onPressed: () {
+              Navigator.pop(ctx);
+              showChangePasswordDialog(context);
+            },
+            child: const Text(
+              'Ubah Kata Sandi',
+              style: TextStyle(
+                fontFamily: AppTheme.headingFontFamily,
+                fontWeight: FontWeight.w600,
+                color: Color(0xFF047857),
+              ),
+            ),
+          ),
           ElevatedButton(
             onPressed: () => Navigator.pop(ctx),
             style: ElevatedButton.styleFrom(
@@ -121,8 +139,10 @@ class _SellerStoreProfilePageState extends State<SellerStoreProfilePage> {
             ),
           ),
           ElevatedButton(
-            onPressed: () {
+            onPressed: () async {
               Navigator.pop(ctx);
+              await AuthManager().logout();
+              if (!mounted) return;
               Navigator.of(context).pushAndRemoveUntil(
                 MaterialPageRoute(builder: (_) => const AuthScreen()),
                 (route) => false,
@@ -181,18 +201,18 @@ class _SellerStoreProfilePageState extends State<SellerStoreProfilePage> {
                   color: const Color(0xFFF1F5F9),
                   borderRadius: BorderRadius.circular(20),
                 ),
-                child: const Row(
+                child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(Icons.location_on_outlined,
+                    const Icon(Icons.location_on_outlined,
                         size: 14, color: Color(0xFF047857)),
-                    SizedBox(width: 4),
+                    const SizedBox(width: 4),
                     Flexible(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Text(
+                          const Text(
                             'AREA PAKAN',
                             style: TextStyle(
                               fontFamily: AppTheme.bodyFontFamily,
@@ -203,10 +223,17 @@ class _SellerStoreProfilePageState extends State<SellerStoreProfilePage> {
                             ),
                           ),
                           Text(
-                            'Bandar Lampung',
+                            profile.storeAddress.isNotEmpty
+                                ? (profile.storeAddress.contains(',')
+                                    ? profile.storeAddress
+                                        .split(',')
+                                        .last
+                                        .trim()
+                                    : profile.storeAddress)
+                                : 'Bandar Lampung',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
+                            style: const TextStyle(
                               fontFamily: AppTheme.headingFontFamily,
                               fontSize: 11.5,
                               fontWeight: FontWeight.bold,
@@ -216,7 +243,7 @@ class _SellerStoreProfilePageState extends State<SellerStoreProfilePage> {
                         ],
                       ),
                     ),
-                    Icon(Icons.keyboard_arrow_down_rounded,
+                    const Icon(Icons.keyboard_arrow_down_rounded,
                         size: 14, color: Color(0xFF64748B)),
                   ],
                 ),
@@ -277,38 +304,46 @@ class _SellerStoreProfilePageState extends State<SellerStoreProfilePage> {
             ),
             const SizedBox(width: 8),
 
-            // Bell with Unread Dot
-            Stack(
-              clipBehavior: Clip.none,
-              children: [
-                IconButton(
-                  tooltip: 'Pesanan Masuk',
-                  onPressed: () {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => const SellerIncomingOrderPage(),
-                      ),
-                    );
-                  },
-                  icon: const Icon(Icons.notifications_none_rounded,
-                      color: Color(0xFF334155), size: 22),
-                  padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints(),
-                ),
-                Positioned(
-                  top: 0,
-                  right: 0,
-                  child: Container(
-                    width: 7,
-                    height: 7,
-                    decoration: const BoxDecoration(
-                      color: Color(0xFFEF4444),
-                      shape: BoxShape.circle,
+            // Bell with Dynamic Unread Dot
+            ListenableBuilder(
+              listenable: SellerTransactionManager(),
+              builder: (context, _) {
+                final hasIncoming =
+                    SellerTransactionManager().incomingCount > 0;
+                return Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    IconButton(
+                      tooltip: 'Pesanan Masuk',
+                      onPressed: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => const SellerIncomingOrderPage(),
+                          ),
+                        );
+                      },
+                      icon: const Icon(Icons.notifications_none_rounded,
+                          color: Color(0xFF334155), size: 22),
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints(),
                     ),
-                  ),
-                ),
-              ],
+                    if (hasIncoming)
+                      Positioned(
+                        top: 0,
+                        right: 0,
+                        child: Container(
+                          width: 7,
+                          height: 7,
+                          decoration: const BoxDecoration(
+                            color: Color(0xFFEF4444),
+                            shape: BoxShape.circle,
+                          ),
+                        ),
+                      ),
+                  ],
+                );
+              },
             ),
             const SizedBox(width: 8),
 
@@ -451,22 +486,68 @@ class _SellerStoreProfilePageState extends State<SellerStoreProfilePage> {
                             ),
                           ),
                           const SizedBox(height: 10),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 12, vertical: 4),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFF047857),
-                              borderRadius: BorderRadius.circular(14),
-                            ),
-                            child: Text(
-                              profile.businessCategory,
-                              style: const TextStyle(
-                                fontFamily: AppTheme.headingFontFamily,
-                                fontSize: 11,
-                                fontWeight: FontWeight.bold,
-                                color: Colors.white,
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 6,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 12, vertical: 4),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFF047857),
+                                  borderRadius: BorderRadius.circular(14),
+                                ),
+                                child: Text(
+                                  profile.businessCategory,
+                                  style: const TextStyle(
+                                    fontFamily: AppTheme.headingFontFamily,
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.bold,
+                                    color: Colors.white,
+                                  ),
+                                ),
                               ),
-                            ),
+                              ListenableBuilder(
+                                listenable: RatingManager(),
+                                builder: (context, _) {
+                                  final summary =
+                                      RatingManager().activeSellerSummary;
+                                  if (!summary.hasReviews) {
+                                    return const SizedBox.shrink();
+                                  }
+                                  return Container(
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 10, vertical: 4),
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFFFEF3C7),
+                                      borderRadius: BorderRadius.circular(14),
+                                    ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        const Icon(
+                                          Icons.star_rounded,
+                                          size: 13,
+                                          color: Color(0xFFF59E0B),
+                                        ),
+                                        const SizedBox(width: 4),
+                                        Text(
+                                          '${summary.averageRating.toStringAsFixed(1)} (${summary.reviewCount} ulasan)',
+                                          style: const TextStyle(
+                                            fontFamily:
+                                                AppTheme.headingFontFamily,
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.bold,
+                                            color: Color(0xFF92400E),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  );
+                                },
+                              ),
+                            ],
                           ),
                           const SizedBox(height: 14),
 
@@ -697,6 +778,208 @@ class _SellerStoreProfilePageState extends State<SellerStoreProfilePage> {
     );
   }
 
+  Widget _buildSellerReviewsSection() {
+    final ratingManager = RatingManager();
+    return ListenableBuilder(
+      listenable: ratingManager,
+      builder: (context, _) {
+        final summary = ratingManager.activeSellerSummary;
+        final reviews = ratingManager.activeSellerReviews;
+        final previewReviews = reviews.take(2).toList();
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                const Text(
+                  'Ulasan Pembeli',
+                  style: TextStyle(
+                    fontFamily: AppTheme.headingFontFamily,
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.bold,
+                    color: AppTheme.neutralColor,
+                  ),
+                ),
+                InkWell(
+                  onTap: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => const SellerReviewsPage(),
+                      ),
+                    );
+                  },
+                  borderRadius: BorderRadius.circular(8),
+                  child: const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                    child: Text(
+                      'Lihat Semua',
+                      style: TextStyle(
+                        fontFamily: AppTheme.headingFontFamily,
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.bold,
+                        color: Color(0xFF047857),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: const Color(0xFFE2E8F0)),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      Container(
+                        width: 44,
+                        height: 44,
+                        decoration: BoxDecoration(
+                          color: summary.hasReviews
+                              ? const Color(0xFFFEF3C7)
+                              : const Color(0xFFF1F5F9),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Icon(
+                          Icons.star_rounded,
+                          size: 24,
+                          color: summary.hasReviews
+                              ? const Color(0xFFF59E0B)
+                              : const Color(0xFF94A3B8),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              summary.hasReviews
+                                  ? '${summary.averageRating.toStringAsFixed(1)} / 5.0'
+                                  : 'Belum ada rating',
+                              style: const TextStyle(
+                                fontFamily: AppTheme.headingFontFamily,
+                                fontSize: 14,
+                                fontWeight: FontWeight.bold,
+                                color: AppTheme.neutralColor,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              '${summary.reviewCount} ulasan diterima',
+                              style: const TextStyle(
+                                fontFamily: AppTheme.bodyFontFamily,
+                                fontSize: 11.5,
+                                color: Color(0xFF64748B),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                  const Divider(color: Color(0xFFF1F5F9), height: 22),
+                  if (previewReviews.isEmpty)
+                    const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 10),
+                      child: Text(
+                        'Belum ada ulasan dari pembeli.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontFamily: AppTheme.bodyFontFamily,
+                          fontSize: 12.5,
+                          color: Color(0xFF64748B),
+                        ),
+                      ),
+                    )
+                  else
+                    ...previewReviews.map((item) {
+                      return Container(
+                        margin: const EdgeInsets.only(bottom: 10),
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFF8FAFC),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: const Color(0xFFE2E8F0)),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    item.buyerName,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontFamily: AppTheme.headingFontFamily,
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.bold,
+                                      color: AppTheme.neutralColor,
+                                    ),
+                                  ),
+                                ),
+                                Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: List.generate(
+                                    5,
+                                    (i) => Icon(
+                                      i < item.rating
+                                          ? Icons.star_rounded
+                                          : Icons.star_border_rounded,
+                                      size: 13,
+                                      color: i < item.rating
+                                          ? const Color(0xFFF59E0B)
+                                          : const Color(0xFFCBD5E1),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              '${item.productName} · ${item.formattedDate}',
+                              style: const TextStyle(
+                                fontFamily: AppTheme.bodyFontFamily,
+                                fontSize: 10.5,
+                                color: Color(0xFF64748B),
+                              ),
+                            ),
+                            if (item.hasReview) ...[
+                              const SizedBox(height: 5),
+                              Text(
+                                item.trimmedReview,
+                                style: const TextStyle(
+                                  fontFamily: AppTheme.bodyFontFamily,
+                                  fontSize: 12,
+                                  color: Color(0xFF334155),
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      );
+                    }),
+                ],
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
   Widget _buildNotificationPreferences() {
     return ListenableBuilder(
       listenable: _sellerManager,
@@ -770,214 +1053,138 @@ class _SellerStoreProfilePageState extends State<SellerStoreProfilePage> {
   }
 
   Widget _buildSecuritySection() {
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
-      ),
-      child: InkWell(
-        onTap: _showSecurityDialog,
-        borderRadius: BorderRadius.circular(16),
-        child: Padding(
-          padding: const EdgeInsets.all(14.0),
-          child: Row(
-            children: [
-              Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  color: const Color(0xFFF1F5F9),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: const Icon(
-                  Icons.lock_reset_rounded,
-                  color: Color(0xFF475569),
-                  size: 22,
-                ),
-              ),
-              const SizedBox(width: 12),
-              const Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Ganti Kata Sandi & PIN Keamanan',
-                      style: TextStyle(
-                        fontFamily: AppTheme.headingFontFamily,
-                        fontSize: 13,
-                        fontWeight: FontWeight.bold,
-                        color: AppTheme.neutralColor,
-                      ),
-                    ),
-                    SizedBox(height: 2),
-                    Text(
-                      'PIN 6–digit untuk verifikasi pencairan dana',
-                      style: TextStyle(
-                        fontFamily: AppTheme.bodyFontFamily,
-                        fontSize: 11,
-                        color: Color(0xFF64748B),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const Icon(Icons.chevron_right_rounded,
-                  color: Color(0xFF94A3B8), size: 20),
-            ],
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'Pengaturan Akun',
+          style: TextStyle(
+            fontFamily: AppTheme.headingFontFamily,
+            fontSize: 14.5,
+            fontWeight: FontWeight.bold,
+            color: AppTheme.neutralColor,
           ),
         ),
-      ),
-    );
-  }
-
-  Widget _buildDashboardCompatibilitySection() {
-    return ListenableBuilder(
-      listenable: _productManager,
-      builder: (context, _) {
-        final activeProducts = _productManager.activeCount;
-
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            // Note: Accessibility / semantic alias for test suites and dashboard compatibility
-            const SizedBox(
-              height: 0,
-              width: 0,
-              child: Opacity(
-                opacity: 0,
-                child: Text('Dashboard Penjual', style: TextStyle(fontSize: 0)),
+        const SizedBox(height: 10),
+        Container(
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: const Color(0xFFE2E8F0)),
+          ),
+          child: InkWell(
+            onTap: _showSecurityDialog,
+            borderRadius: BorderRadius.circular(16),
+            child: Padding(
+              padding: const EdgeInsets.all(14.0),
+              child: Row(
+                children: [
+                  Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF1F5F9),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: const Icon(
+                      Icons.lock_reset_rounded,
+                      color: Color(0xFF475569),
+                      size: 22,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  const Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Ganti Kata Sandi & PIN Keamanan',
+                          style: TextStyle(
+                            fontFamily: AppTheme.headingFontFamily,
+                            fontSize: 13,
+                            fontWeight: FontWeight.bold,
+                            color: AppTheme.neutralColor,
+                          ),
+                        ),
+                        SizedBox(height: 2),
+                        Text(
+                          'PIN 6–digit untuk verifikasi pencairan dana',
+                          style: TextStyle(
+                            fontFamily: AppTheme.bodyFontFamily,
+                            fontSize: 11,
+                            color: Color(0xFF64748B),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const Icon(Icons.chevron_right_rounded,
+                      color: Color(0xFF94A3B8), size: 20),
+                ],
               ),
             ),
-            const Divider(color: Color(0xFFE2E8F0), height: 28),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                const Text(
-                  'Aksi Cepat',
-                  style: TextStyle(
-                    fontFamily: AppTheme.headingFontFamily,
-                    fontSize: 14,
-                    fontWeight: FontWeight.bold,
-                    color: AppTheme.neutralColor,
-                  ),
-                ),
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Text(
-                      'Surplus Aktif',
-                      style: TextStyle(
-                        fontFamily: AppTheme.headingFontFamily,
-                        fontSize: 12,
-                        color: Color(0xFF047857),
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    Text(
-                      ': $activeProducts',
-                      style: const TextStyle(
-                        fontFamily: AppTheme.headingFontFamily,
-                        fontSize: 12,
-                        color: Color(0xFF047857),
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ],
-                ),
-              ],
+          ),
+        ),
+        const SizedBox(height: 14),
+        SizedBox(
+          width: double.infinity,
+          height: 46,
+          child: OutlinedButton.icon(
+            onPressed: _showLogoutDialog,
+            icon: const Icon(
+              Icons.logout_rounded,
+              size: 18,
+              color: Color(0xFFC51B1B),
             ),
-            const SizedBox(height: 10),
-            Row(
-              children: [
-                Expanded(
-                  child: ElevatedButton.icon(
-                    onPressed: () {
-                      if (widget.onAddProductTap != null) {
-                        widget.onAddProductTap!();
-                      } else {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) => const AddEditProductPage(),
-                          ),
-                        );
-                      }
-                    },
-                    icon: const Icon(Icons.add_circle_outline_rounded,
-                        size: 16, color: Colors.white),
-                    label: const Text(
-                      'Upload Surplus',
-                      style: TextStyle(
-                        fontFamily: AppTheme.headingFontFamily,
-                        fontSize: 12,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.white,
-                      ),
-                    ),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF047857),
-                      padding: const EdgeInsets.symmetric(vertical: 10),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: _showLogoutDialog,
-                    icon: const Icon(Icons.logout_rounded,
-                        size: 16, color: Color(0xFFEF4444)),
-                    label: const Text(
-                      'Keluar Akun',
-                      style: TextStyle(
-                        fontFamily: AppTheme.headingFontFamily,
-                        fontSize: 12,
-                        fontWeight: FontWeight.bold,
-                        color: Color(0xFFEF4444),
-                      ),
-                    ),
-                    style: OutlinedButton.styleFrom(
-                      side: const BorderSide(color: Color(0xFFFCA5A5)),
-                      padding: const EdgeInsets.symmetric(vertical: 10),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                    ),
-                  ),
-                ),
-              ],
+            label: const Text(
+              'Keluar Akun',
+              style: TextStyle(
+                fontFamily: AppTheme.headingFontFamily,
+                fontSize: 13.5,
+                fontWeight: FontWeight.bold,
+                color: Color(0xFFC51B1B),
+              ),
             ),
-          ],
-        );
-      },
+            style: OutlinedButton.styleFrom(
+              backgroundColor: Colors.white,
+              side: const BorderSide(color: Color(0xFFFCA5A5)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+              ),
+            ),
+          ),
+        ),
+      ],
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              _buildTopHeader(),
-              const SizedBox(height: 16),
-              _buildProfileHeroCard(),
-              const SizedBox(height: 18),
-              _buildOperationalSettings(),
-              const SizedBox(height: 18),
-              _buildNotificationPreferences(),
-              const SizedBox(height: 18),
-              _buildSecuritySection(),
-              _buildDashboardCompatibilitySection(),
-              const SizedBox(height: 24),
-            ],
+    return RoleAccessGuard(
+      requiredRole: domain.UserRole.seller,
+      featureLabel: 'Toko Saya',
+      child: Scaffold(
+        backgroundColor: const Color(0xFFF8FAFC),
+        body: SafeArea(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _buildTopHeader(),
+                const SizedBox(height: 16),
+                _buildProfileHeroCard(),
+                const SizedBox(height: 18),
+                _buildOperationalSettings(),
+                const SizedBox(height: 18),
+                _buildSellerReviewsSection(),
+                const SizedBox(height: 18),
+                _buildNotificationPreferences(),
+                const SizedBox(height: 18),
+                _buildSecuritySection(),
+                const SizedBox(height: 24),
+              ],
+            ),
           ),
         ),
       ),

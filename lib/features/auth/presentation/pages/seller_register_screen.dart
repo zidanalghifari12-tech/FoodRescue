@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:foodrescue/core/theme/app_theme.dart';
+import 'package:foodrescue/features/auth/data/auth_manager.dart';
 import 'package:foodrescue/features/auth/presentation/pages/seller_login_screen.dart';
 import 'package:foodrescue/features/auth/presentation/pages/seller_register_success_screen.dart';
 import 'package:foodrescue/features/auth/presentation/widgets/app_logo_header.dart';
-import 'package:foodrescue/features/seller/data/seller_profile_manager.dart';
 
 class SellerRegisterScreen extends StatefulWidget {
   const SellerRegisterScreen({super.key});
@@ -46,7 +46,7 @@ class _SellerRegisterScreenState extends State<SellerRegisterScreen> {
     );
   }
 
-  void _handleRegister() {
+  Future<void> _handleRegister() async {
     setState(() {
       _showTermsError = !_agreedToTerms;
     });
@@ -54,14 +54,27 @@ class _SellerRegisterScreenState extends State<SellerRegisterScreen> {
     final isFormValid = _formKey.currentState?.validate() ?? false;
 
     if (isFormValid && _agreedToTerms) {
-      // Simpan data pendaftaran ke SellerProfileManager
-      SellerProfileManager().registerSeller(
+      final res = await AuthManager().registerSeller(
         storeName: _storeNameController.text.trim(),
         ownerName: _fullNameController.text.trim(),
         storeAddress: _addressController.text.trim(),
         phone: _whatsappController.text.trim(),
         email: _emailController.text.trim(),
+        password: _passwordController.text,
       );
+
+      if (!mounted) return;
+
+      if (!res.success) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(res.errorMessage ?? 'Gagal mendaftar sebagai penjual.'),
+            backgroundColor: const Color(0xFFEF4444),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+        return;
+      }
 
       Navigator.of(context).pushReplacement(
         MaterialPageRoute(

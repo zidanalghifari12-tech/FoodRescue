@@ -43,7 +43,7 @@ void main() {
       expect(find.text('Pesanan Masuk'), findsOneWidget);
       expect(find.text('Pesanan baru masuk'), findsOneWidget);
       expect(find.text('MENUNGGU KONFIRMASI'), findsOneWidget);
-      expect(find.text('PK-240318'), findsOneWidget);
+      expect(find.text('PK-240321'), findsOneWidget);
       expect(find.text('Nadia Putri'), findsOneWidget);
       expect(find.text('Ambil di toko'), findsOneWidget);
     });
@@ -126,8 +126,23 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Matikan senter'), findsOneWidget);
 
+      // Verify via manual code input in scanner page
+      await tester.tap(find.text('Masukkan kode secara manual'));
+      await tester.pumpAndSettle();
+      expect(find.text('Masukkan Kode Pengambilan'), findsOneWidget);
+      await tester.enterText(find.byType(TextField), 'FRP-2403-21D2');
+      await tester.pump();
+      await tester.tap(find.text('Verifikasi Kode'));
+      await tester.pumpAndSettle();
+
       // 4. Tap Konfirmasi Pesanan Diambil
       await tester.tap(find.text('Konfirmasi Pesanan Diambil'));
+      await tester.pumpAndSettle();
+
+      // Dialog confirmation
+      expect(find.text('Konfirmasi Pesanan Diambil'), findsWidgets);
+      expect(find.text('Konfirmasi Selesai'), findsOneWidget);
+      await tester.tap(find.text('Konfirmasi Selesai'));
       await tester.pumpAndSettle();
 
       // 5. Now on SellerOrderCompletedPage
@@ -136,10 +151,10 @@ void main() {
       expect(find.text('Pesanan berhasil diselesaikan'), findsOneWidget);
       expect(find.text('Ringkasan pesanan'), findsOneWidget);
       expect(find.text('SELESAI'), findsOneWidget);
-      expect(find.text('PK-240318'), findsOneWidget);
+      expect(find.text('PK-240321'), findsOneWidget);
       expect(find.text('Nadia Putri'), findsOneWidget);
       expect(find.text('Selesai pada'), findsOneWidget);
-      expect(find.text('Hari ini, 10.15'), findsOneWidget);
+      expect(find.textContaining('Hari ini, '), findsOneWidget);
       expect(find.text('Semua beres! Pesanan baru akan muncul di halaman ini.'),
           findsOneWidget);
       expect(find.text('Lihat Pesanan Masuk'), findsOneWidget);
@@ -155,7 +170,10 @@ void main() {
         tester.view.resetDevicePixelRatio();
       });
 
-      final order = SellerTransactionManager().defaultIncomingOrder;
+      final manager = SellerTransactionManager();
+      final incoming = manager.defaultIncomingOrder;
+      manager.confirmOrder(incoming.id);
+      final order = manager.getOrderById(incoming.id)!;
 
       await tester.pumpWidget(
         MaterialApp(
@@ -171,6 +189,9 @@ void main() {
 
       expect(find.text('Masukkan Kode Pengambilan'), findsOneWidget);
       expect(find.text('Verifikasi & Selesai'), findsOneWidget);
+
+      await tester.enterText(find.byType(TextField), order.pickupToken);
+      await tester.pump();
 
       // Tap Verifikasi & Selesai
       await tester.tap(find.text('Verifikasi & Selesai'));

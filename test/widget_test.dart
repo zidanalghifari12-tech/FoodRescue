@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:foodrescue/app.dart';
+import 'package:foodrescue/core/data/mock/repository_registry.dart';
 import 'package:foodrescue/features/auth/presentation/pages/auth_screen.dart';
 import 'package:foodrescue/features/auth/presentation/pages/buyer_register_screen.dart';
 import 'package:foodrescue/features/auth/presentation/pages/buyer_register_success_screen.dart';
@@ -12,6 +13,7 @@ import 'package:foodrescue/features/buyer/presentation/pages/cart_page.dart';
 import 'package:foodrescue/features/buyer/presentation/pages/checkout_page.dart';
 import 'package:foodrescue/features/buyer/presentation/pages/order_confirmation_page.dart';
 import 'package:foodrescue/features/buyer/presentation/pages/product_detail_page.dart';
+import 'package:foodrescue/features/chat/data/chat_manager.dart';
 import 'package:foodrescue/features/chat/presentation/pages/chat_list_page.dart';
 import 'package:foodrescue/features/chat/presentation/pages/store_chat_page.dart';
 import 'package:foodrescue/features/history/data/order_manager.dart';
@@ -24,16 +26,28 @@ import 'package:foodrescue/features/home/presentation/widgets/filter/feed_filter
 import 'package:foodrescue/features/profile/data/user_profile_manager.dart';
 import 'package:foodrescue/features/profile/presentation/pages/buyer_profile_page.dart';
 import 'package:foodrescue/features/profile/presentation/pages/edit_profile_page.dart';
+import 'package:foodrescue/features/auth/data/auth_manager.dart';
+import 'package:foodrescue/features/auth/presentation/pages/buyer_otp_verification_screen.dart';
+import 'package:foodrescue/features/auth/presentation/pages/buyer_whatsapp_login_screen.dart';
+import 'package:foodrescue/features/auth/presentation/pages/seller_login_screen.dart';
+import 'package:foodrescue/features/auth/presentation/pages/seller_otp_verification_screen.dart';
+import 'package:foodrescue/features/seller/presentation/pages/seller_main_screen.dart';
+import 'package:foodrescue/features/seller/presentation/pages/seller_store_profile_page.dart';
 
 void main() {
   testWidgets('Splash screen navigates to AuthScreen after animation',
       (WidgetTester tester) async {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 2.0;
+    await RepositoryRegistry.instance.resetAll();
+    AuthManager().resetToDefault();
+    ChatManager().reset();
     addTearDown(() {
       tester.view.resetPhysicalSize();
       tester.view.resetDevicePixelRatio();
+      AuthManager().resetToDefault();
       UserProfileManager().resetToDefault();
+      ChatManager().reset();
     });
 
     await tester.pumpWidget(const FoodRescueApp());
@@ -57,10 +71,15 @@ void main() {
       (WidgetTester tester) async {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 2.0;
+    await RepositoryRegistry.instance.resetAll();
+    AuthManager().resetToDefault();
+    ChatManager().reset();
     addTearDown(() {
       tester.view.resetPhysicalSize();
       tester.view.resetDevicePixelRatio();
+      AuthManager().resetToDefault();
       UserProfileManager().resetToDefault();
+      ChatManager().reset();
     });
 
     await tester.pumpWidget(
@@ -103,10 +122,15 @@ void main() {
       (WidgetTester tester) async {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 2.0;
+    await RepositoryRegistry.instance.resetAll();
+    AuthManager().resetToDefault();
+    ChatManager().reset();
     addTearDown(() {
       tester.view.resetPhysicalSize();
       tester.view.resetDevicePixelRatio();
+      AuthManager().resetToDefault();
       UserProfileManager().resetToDefault();
+      ChatManager().reset();
     });
 
     await tester.pumpWidget(
@@ -133,10 +157,15 @@ void main() {
       (WidgetTester tester) async {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 2.0;
+    await RepositoryRegistry.instance.resetAll();
+    AuthManager().resetToDefault();
+    ChatManager().reset();
     addTearDown(() {
       tester.view.resetPhysicalSize();
       tester.view.resetDevicePixelRatio();
+      AuthManager().resetToDefault();
       UserProfileManager().resetToDefault();
+      ChatManager().reset();
     });
 
     await tester.pumpWidget(
@@ -192,7 +221,14 @@ void main() {
     // Should navigate to BuyerRegisterSuccessScreen
     expect(find.byType(BuyerRegisterSuccessScreen), findsOneWidget);
     expect(find.text('Akun berhasil dibuat!'), findsOneWidget);
-    expect(find.text('Langsung ke Beranda'), findsOneWidget);
+    expect(
+      find.text(
+        'Selamat bergabung di Food Rescue. Akun pembeli Anda sudah siap digunakan.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('Mau lanjut ke mana?'), findsNothing);
+    expect(find.text('Kembali ke Menu Masuk'), findsOneWidget);
 
     // Tap Lanjut ke Beranda
     final homeButton = find.widgetWithText(ElevatedButton, 'Lanjut ke Beranda');
@@ -208,10 +244,15 @@ void main() {
       (WidgetTester tester) async {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 2.0;
+    await RepositoryRegistry.instance.resetAll();
+    AuthManager().resetToDefault();
+    ChatManager().reset();
     addTearDown(() {
       tester.view.resetPhysicalSize();
       tester.view.resetDevicePixelRatio();
+      AuthManager().resetToDefault();
       UserProfileManager().resetToDefault();
+      ChatManager().reset();
     });
 
     await tester.pumpWidget(
@@ -300,10 +341,15 @@ void main() {
       (WidgetTester tester) async {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 2.0;
+    await RepositoryRegistry.instance.resetAll();
+    AuthManager().resetToDefault();
+    ChatManager().reset();
     addTearDown(() {
       tester.view.resetPhysicalSize();
       tester.view.resetDevicePixelRatio();
+      AuthManager().resetToDefault();
       UserProfileManager().resetToDefault();
+      ChatManager().reset();
     });
 
     const testProduct = FeedProduct(
@@ -400,10 +446,15 @@ void main() {
       (WidgetTester tester) async {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 2.0;
+    await RepositoryRegistry.instance.resetAll();
+    AuthManager().resetToDefault();
+    ChatManager().reset();
     addTearDown(() {
       tester.view.resetPhysicalSize();
       tester.view.resetDevicePixelRatio();
+      AuthManager().resetToDefault();
       UserProfileManager().resetToDefault();
+      ChatManager().reset();
     });
 
     // Reset cart to default
@@ -576,10 +627,15 @@ void main() {
       (WidgetTester tester) async {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 2.0;
+    await RepositoryRegistry.instance.resetAll();
+    AuthManager().resetToDefault();
+    ChatManager().reset();
     addTearDown(() {
       tester.view.resetPhysicalSize();
       tester.view.resetDevicePixelRatio();
+      AuthManager().resetToDefault();
       UserProfileManager().resetToDefault();
+      ChatManager().reset();
     });
 
     await tester.pumpWidget(
@@ -687,10 +743,15 @@ void main() {
       (WidgetTester tester) async {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 2.0;
+    await RepositoryRegistry.instance.resetAll();
+    AuthManager().resetToDefault();
+    ChatManager().reset();
     addTearDown(() {
       tester.view.resetPhysicalSize();
       tester.view.resetDevicePixelRatio();
+      AuthManager().resetToDefault();
       UserProfileManager().resetToDefault();
+      ChatManager().reset();
     });
 
     final orderManager = OrderManager();
@@ -807,10 +868,15 @@ void main() {
       (WidgetTester tester) async {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 2.0;
+    await RepositoryRegistry.instance.resetAll();
+    AuthManager().resetToDefault();
+    ChatManager().reset();
     addTearDown(() {
       tester.view.resetPhysicalSize();
       tester.view.resetDevicePixelRatio();
+      AuthManager().resetToDefault();
       UserProfileManager().resetToDefault();
+      ChatManager().reset();
     });
 
     await tester.pumpWidget(
@@ -832,29 +898,26 @@ void main() {
     expect(find.text('Belum dibaca'), findsOneWidget);
     expect(find.text('Pernah membeli'), findsWidgets);
 
-    // 4. Verify conversation items
+    // 4. Verify conversation items from unified ChatRepository
     expect(find.text('Toko Sayur Ibu Ida'), findsOneWidget);
-    expect(find.text('Toko Buah Ibu Rina'), findsOneWidget);
-    expect(find.text('Toko Sayur Mas Kipli'), findsOneWidget);
-    expect(find.text('Toko Buah Makmur'), findsOneWidget);
+    expect(find.text('Pabrik Tahu Yahu'), findsOneWidget);
+    expect(find.text('Warung Bu Rini'), findsOneWidget);
 
     // 5. Test Filter "Belum dibaca"
     await tester.tap(find.text('Belum dibaca'));
     await tester.pumpAndSettle();
 
     expect(find.text('Toko Sayur Ibu Ida'), findsOneWidget);
-    expect(find.text('Toko Buah Ibu Rina'), findsOneWidget);
-    expect(find.text('Toko Sayur Mas Kipli'), findsNothing);
-    expect(find.text('Toko Buah Makmur'), findsNothing);
+    expect(find.text('Warung Bu Rini'), findsOneWidget);
+    expect(find.text('Pabrik Tahu Yahu'), findsNothing);
 
     // 6. Test Filter "Pernah membeli"
     await tester.tap(find.text('Pernah membeli').first);
     await tester.pumpAndSettle();
 
     expect(find.text('Toko Sayur Ibu Ida'), findsOneWidget);
-    expect(find.text('Toko Buah Ibu Rina'), findsOneWidget);
-    expect(find.text('Toko Buah Makmur'), findsOneWidget);
-    expect(find.text('Toko Sayur Mas Kipli'), findsNothing);
+    expect(find.text('Pabrik Tahu Yahu'), findsOneWidget);
+    expect(find.text('Warung Bu Rini'), findsNothing);
 
     // Return to "Semua"
     await tester.tap(find.text('Semua'));
@@ -862,10 +925,10 @@ void main() {
 
     // 7. Test Search Functionality
     await tester.enterText(
-        find.widgetWithText(TextField, 'Cari nama toko atau pesan'), 'Kipli');
+        find.widgetWithText(TextField, 'Cari nama toko atau pesan'), 'Bu Rini');
     await tester.pumpAndSettle();
 
-    expect(find.text('Toko Sayur Mas Kipli'), findsOneWidget);
+    expect(find.text('Warung Bu Rini'), findsOneWidget);
     expect(find.text('Toko Sayur Ibu Ida'), findsNothing);
 
     // Search by message content
@@ -873,7 +936,7 @@ void main() {
         find.widgetWithText(TextField, 'Cari nama toko atau pesan'),
         'ampas tahu');
     await tester.pumpAndSettle();
-    expect(find.text('Toko Sayur Mas Kipli'), findsOneWidget);
+    expect(find.text('Pabrik Tahu Yahu'), findsOneWidget);
 
     // Search nonexistent
     await tester.enterText(
@@ -905,10 +968,15 @@ void main() {
       (WidgetTester tester) async {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 2.0;
+    await RepositoryRegistry.instance.resetAll();
+    AuthManager().resetToDefault();
+    ChatManager().reset();
     addTearDown(() {
       tester.view.resetPhysicalSize();
       tester.view.resetDevicePixelRatio();
+      AuthManager().resetToDefault();
       UserProfileManager().resetToDefault();
+      ChatManager().reset();
     });
 
     await tester.pumpWidget(
@@ -1015,10 +1083,15 @@ void main() {
       (WidgetTester tester) async {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 2.0;
+    await RepositoryRegistry.instance.resetAll();
+    AuthManager().resetToDefault();
+    ChatManager().reset();
     addTearDown(() {
       tester.view.resetPhysicalSize();
       tester.view.resetDevicePixelRatio();
+      AuthManager().resetToDefault();
       UserProfileManager().resetToDefault();
+      ChatManager().reset();
     });
 
     UserProfileManager().resetToDefault();
@@ -1120,5 +1193,325 @@ void main() {
     // Verify back on BuyerProfilePage with updated data
     expect(find.byType(BuyerProfilePage), findsOneWidget);
     expect(find.text('Parman Alghifari'), findsOneWidget);
+  });
+
+  testWidgets('Buyer email/password login navigates to BuyerHomeScreen',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.0;
+    await RepositoryRegistry.instance.resetAll();
+    AuthManager().resetToDefault();
+    ChatManager().reset();
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+      AuthManager().resetToDefault();
+      UserProfileManager().resetToDefault();
+      ChatManager().reset();
+    });
+
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: AuthScreen(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final inputFields = find.byType(TextFormField);
+    await tester.enterText(inputFields.at(0), 'parmanpratama01@gmail.com');
+    await tester.enterText(inputFields.at(1), 'password123');
+
+    final loginBtn = find.widgetWithText(ElevatedButton, 'Masuk');
+    await tester.ensureVisible(loginBtn);
+    await tester.tap(loginBtn);
+    await tester.pumpAndSettle();
+
+    expect(find.byType(BuyerHomeScreen), findsOneWidget);
+    expect(AuthManager().isAuthenticated, isTrue);
+    expect(AuthManager().isBuyer, isTrue);
+  });
+
+  testWidgets('Seller email/password login navigates to SellerMainScreen',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.0;
+    await RepositoryRegistry.instance.resetAll();
+    AuthManager().resetToDefault();
+    ChatManager().reset();
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+      AuthManager().resetToDefault();
+      UserProfileManager().resetToDefault();
+      ChatManager().reset();
+    });
+
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: AuthScreen(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final inputFields = find.byType(TextFormField);
+    await tester.enterText(inputFields.at(0), 'tokosayur.ida@gmail.com');
+    await tester.enterText(inputFields.at(1), 'password123');
+
+    final loginBtn = find.widgetWithText(ElevatedButton, 'Masuk');
+    await tester.ensureVisible(loginBtn);
+    await tester.tap(loginBtn);
+    await tester.pumpAndSettle();
+
+    expect(find.byType(SellerMainScreen), findsOneWidget);
+    expect(AuthManager().isAuthenticated, isTrue);
+    expect(AuthManager().isSeller, isTrue);
+  });
+
+  testWidgets('LoginForm WhatsApp button navigates to BuyerWhatsappLoginScreen',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.0;
+    await RepositoryRegistry.instance.resetAll();
+    AuthManager().resetToDefault();
+    ChatManager().reset();
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+      AuthManager().resetToDefault();
+      UserProfileManager().resetToDefault();
+      ChatManager().reset();
+    });
+
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: AuthScreen(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final waBtn = find.text('Masuk dengan WhatsApp OTP');
+    await tester.ensureVisible(waBtn);
+    await tester.tap(waBtn);
+    await tester.pumpAndSettle();
+
+    expect(find.byType(BuyerWhatsappLoginScreen), findsOneWidget);
+    expect(find.text('Masuk Pembeli'), findsOneWidget);
+  });
+
+  testWidgets(
+      'Buyer WhatsApp login sends OTP and verifies into BuyerHomeScreen',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.0;
+    await RepositoryRegistry.instance.resetAll();
+    AuthManager().resetToDefault();
+    ChatManager().reset();
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+      AuthManager().resetToDefault();
+      UserProfileManager().resetToDefault();
+      ChatManager().reset();
+    });
+
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: BuyerWhatsappLoginScreen(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final phoneField = find.byType(TextFormField);
+    await tester.enterText(phoneField, '8123456789');
+
+    final sendOtpBtn = find.text('Kirim Kode Verifikasi OTP');
+    await tester.ensureVisible(sendOtpBtn);
+    await tester.tap(sendOtpBtn);
+    await tester.pumpAndSettle();
+
+    expect(find.byType(BuyerOtpVerificationScreen), findsOneWidget);
+
+    final otpFields = find.byType(TextFormField);
+    await tester.enterText(otpFields.at(3), '1');
+    await tester.enterText(otpFields.at(4), '2');
+    await tester.enterText(otpFields.at(5), '3');
+
+    final verifyBtn = find.widgetWithText(ElevatedButton, 'Verifikasi & Masuk');
+    await tester.ensureVisible(verifyBtn);
+    await tester.tap(verifyBtn);
+    await tester.pumpAndSettle();
+
+    expect(find.byType(BuyerHomeScreen), findsOneWidget);
+    expect(AuthManager().isAuthenticated, isTrue);
+    expect(AuthManager().isBuyer, isTrue);
+  });
+
+  testWidgets('Seller WhatsApp login verifies OTP into SellerMainScreen',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.0;
+    await RepositoryRegistry.instance.resetAll();
+    AuthManager().resetToDefault();
+    ChatManager().reset();
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+      AuthManager().resetToDefault();
+      UserProfileManager().resetToDefault();
+      ChatManager().reset();
+    });
+
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: SellerLoginScreen(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final phoneField = find.byType(TextFormField);
+    await tester.enterText(phoneField, '81234567890');
+
+    final sendOtpBtn = find.text('Kirim Kode Verifikasi OTP');
+    await tester.ensureVisible(sendOtpBtn);
+    await tester.tap(sendOtpBtn);
+    await tester.pumpAndSettle();
+
+    expect(find.byType(SellerOtpVerificationScreen), findsOneWidget);
+
+    final otpFields = find.byType(TextField);
+    await tester.enterText(otpFields.at(3), '1');
+    await tester.enterText(otpFields.at(4), '2');
+    await tester.enterText(otpFields.at(5), '3');
+
+    final verifyBtn = find.widgetWithText(ElevatedButton, 'Verifikasi & Masuk');
+    await tester.ensureVisible(verifyBtn);
+    await tester.tap(verifyBtn);
+    await tester.pumpAndSettle();
+
+    expect(find.byType(SellerMainScreen), findsOneWidget);
+    expect(AuthManager().isAuthenticated, isTrue);
+    expect(AuthManager().isSeller, isTrue);
+  });
+
+  testWidgets('Buyer OTP shows error when entering invalid OTP code',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.0;
+    await RepositoryRegistry.instance.resetAll();
+    AuthManager().resetToDefault();
+    ChatManager().reset();
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+      AuthManager().resetToDefault();
+      UserProfileManager().resetToDefault();
+      ChatManager().reset();
+    });
+
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: BuyerOtpVerificationScreen(phoneNumber: '+62 8123456789'),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final otpFields = find.byType(TextField);
+    for (int i = 0; i < 6; i++) {
+      await tester.enterText(otpFields.at(i), '0');
+    }
+
+    final verifyBtn = find.widgetWithText(ElevatedButton, 'Verifikasi & Masuk');
+    await tester.ensureVisible(verifyBtn);
+    await tester.tap(verifyBtn);
+    await tester.pumpAndSettle();
+
+    expect(
+        find.text('Kode OTP tidak valid atau telah kedaluwarsa'), findsOneWidget);
+    expect(find.byType(BuyerHomeScreen), findsNothing);
+  });
+
+  testWidgets('Role guard prevents Buyer login with registered Seller phone',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.0;
+    await RepositoryRegistry.instance.resetAll();
+    AuthManager().resetToDefault();
+    ChatManager().reset();
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+      AuthManager().resetToDefault();
+      UserProfileManager().resetToDefault();
+      ChatManager().reset();
+    });
+
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: BuyerWhatsappLoginScreen(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final phoneField = find.byType(TextFormField);
+    await tester.enterText(phoneField, '81234567890');
+
+    final sendOtpBtn = find.text('Kirim Kode Verifikasi OTP');
+    await tester.ensureVisible(sendOtpBtn);
+    await tester.tap(sendOtpBtn);
+    await tester.pump();
+
+    expect(
+      find.text(
+        'Nomor WhatsApp ini terdaftar sebagai akun Penjual. Silakan masuk melalui alur Penjual, bukan Pembeli.',
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('SellerStoreProfilePage logout clears AuthManager session',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.0;
+    await RepositoryRegistry.instance.resetAll();
+    AuthManager().resetToDefault();
+    ChatManager().reset();
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+      AuthManager().resetToDefault();
+      UserProfileManager().resetToDefault();
+      ChatManager().reset();
+    });
+
+    await AuthManager().loginWithEmailOrPhone(
+      identifier: 'tokosayur.ida@gmail.com',
+      password: 'password123',
+    );
+    expect(AuthManager().isAuthenticated, isTrue);
+
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: SellerStoreProfilePage(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final logoutBtn = find.text('Keluar Akun');
+    await tester.ensureVisible(logoutBtn);
+    await tester.tap(logoutBtn);
+    await tester.pumpAndSettle();
+
+    final confirmLogoutBtn = find.widgetWithText(ElevatedButton, 'Keluar');
+    await tester.tap(confirmLogoutBtn);
+    await tester.pumpAndSettle();
+
+    expect(find.byType(AuthScreen), findsOneWidget);
+    expect(AuthManager().isAuthenticated, isFalse);
   });
 }

@@ -81,26 +81,40 @@ class ProductInfoSection extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.baseline,
             textBaseline: TextBaseline.alphabetic,
             children: [
-              Text(
-                '${product.price}',
-                style: const TextStyle(
-                  fontFamily: AppTheme.headingFontFamily,
-                  fontSize: 30,
-                  fontWeight: FontWeight.w900,
-                  color: Color(0xFF047857),
+              Flexible(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.baseline,
+                    textBaseline: TextBaseline.alphabetic,
+                    children: [
+                      Text(
+                        product.isFree ? 'Gratis' : '${product.price}',
+                        style: const TextStyle(
+                          fontFamily: AppTheme.headingFontFamily,
+                          fontSize: 30,
+                          fontWeight: FontWeight.w900,
+                          color: Color(0xFF047857),
+                        ),
+                      ),
+                      if (!product.isFree) ...[
+                        const SizedBox(width: 4),
+                        const Text(
+                          '/Kg',
+                          style: TextStyle(
+                            fontFamily: AppTheme.headingFontFamily,
+                            fontSize: 14,
+                            fontWeight: FontWeight.bold,
+                            color: AppTheme.neutralColor,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
                 ),
               ),
-              const SizedBox(width: 4),
-              const Text(
-                '/Kg',
-                style: TextStyle(
-                  fontFamily: AppTheme.headingFontFamily,
-                  fontSize: 14,
-                  fontWeight: FontWeight.bold,
-                  color: AppTheme.neutralColor,
-                ),
-              ),
-              const Spacer(),
+              const SizedBox(width: 8),
               Container(
                 padding:
                     const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
@@ -169,25 +183,32 @@ class ProductInfoSection extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Row(
-                children: const [
-                  Icon(
-                    Icons.balance_rounded,
-                    size: 18,
-                    color: AppTheme.primaryColor,
-                  ),
-                  SizedBox(width: 8),
-                  Text(
-                    'Jumlah yang diambil',
-                    style: TextStyle(
-                      fontFamily: AppTheme.headingFontFamily,
-                      fontSize: 13,
-                      fontWeight: FontWeight.bold,
-                      color: AppTheme.neutralColor,
+              Expanded(
+                child: Row(
+                  children: const [
+                    Icon(
+                      Icons.balance_rounded,
+                      size: 18,
+                      color: AppTheme.primaryColor,
                     ),
-                  ),
-                ],
+                    SizedBox(width: 8),
+                    Flexible(
+                      child: Text(
+                        'Jumlah yang diambil',
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontFamily: AppTheme.headingFontFamily,
+                          fontSize: 13,
+                          fontWeight: FontWeight.bold,
+                          color: AppTheme.neutralColor,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
+              const SizedBox(width: 8),
               // Stepper: [-] [ 2Kg ] [+]
               Container(
                 decoration: BoxDecoration(
@@ -197,6 +218,7 @@ class ProductInfoSection extends StatelessWidget {
                 ),
                 padding: const EdgeInsets.all(3),
                 child: Row(
+                  mainAxisSize: MainAxisSize.min,
                   children: [
                     InkWell(
                       onTap: quantity > 1 ? _decrement : null,

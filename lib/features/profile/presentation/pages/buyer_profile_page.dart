@@ -1,6 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:foodrescue/core/domain/models/user_model.dart' as domain;
+import 'package:foodrescue/core/notifications/app_notification_manager.dart';
+import 'package:foodrescue/core/notifications/notification_center_sheet.dart';
 import 'package:foodrescue/core/theme/app_theme.dart';
+import 'package:foodrescue/features/auth/data/auth_manager.dart';
 import 'package:foodrescue/features/auth/presentation/pages/auth_screen.dart';
+import 'package:foodrescue/features/auth/presentation/widgets/change_password_dialog.dart';
+import 'package:foodrescue/features/auth/presentation/widgets/role_access_guard.dart';
 import 'package:foodrescue/features/home/presentation/pages/buyer_home_screen.dart';
 import 'package:foodrescue/features/home/presentation/widgets/buyer_bottom_navigation_bar.dart';
 import 'package:foodrescue/features/profile/data/user_profile_manager.dart';
@@ -67,8 +73,10 @@ class _BuyerProfilePageState extends State<BuyerProfilePage> {
             ),
           ),
           ElevatedButton(
-            onPressed: () {
+            onPressed: () async {
               Navigator.pop(ctx);
+              await AuthManager().logout();
+              if (!context.mounted) return;
               Navigator.of(context).pushAndRemoveUntil(
                 MaterialPageRoute(builder: (_) => const AuthScreen()),
                 (route) => false,
@@ -326,12 +334,7 @@ class _BuyerProfilePageState extends State<BuyerProfilePage> {
               trailing: const Icon(Icons.chevron_right_rounded),
               onTap: () {
                 Navigator.pop(ctx);
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('Fitur ubah kata sandi akan segera hadir.'),
-                    behavior: SnackBarBehavior.floating,
-                  ),
-                );
+                showChangePasswordDialog(context);
               },
             ),
             ListTile(
@@ -386,47 +389,86 @@ class _BuyerProfilePageState extends State<BuyerProfilePage> {
 
   @override
   Widget build(BuildContext context) {
-    return ListenableBuilder(
-      listenable: _profileManager,
-      builder: (context, _) {
-        final profile = _profileManager.profile;
+    final notificationManager = AppNotificationManager();
 
-        return Scaffold(
-          backgroundColor: const Color(0xFFF8FAFC),
-          appBar: AppBar(
+    return RoleAccessGuard(
+      requiredRole: domain.UserRole.buyer,
+      featureLabel: 'Profil Pembeli',
+      child: ListenableBuilder(
+        listenable: Listenable.merge(
+          [_profileManager, notificationManager],
+        ),
+        builder: (context, _) {
+          final profile = _profileManager.profile;
+          final unreadNotifications =
+              notificationManager.unreadCountForRole(domain.UserRole.buyer);
+
+          return Scaffold(
             backgroundColor: const Color(0xFFF8FAFC),
-            elevation: 0,
-            surfaceTintColor: Colors.transparent,
-            leading: IconButton(
-              icon: const Icon(
-                Icons.arrow_back,
-                color: AppTheme.neutralColor,
+            appBar: AppBar(
+              backgroundColor: const Color(0xFFF8FAFC),
+              elevation: 0,
+              surfaceTintColor: Colors.transparent,
+              leading: IconButton(
+                icon: const Icon(
+                  Icons.arrow_back,
+                  color: AppTheme.neutralColor,
+                ),
+                onPressed: () => _handleBack(context),
               ),
-              onPressed: () => _handleBack(context),
-            ),
-            title: const Text(
-              'Akun Saya',
-              style: TextStyle(
-                fontFamily: AppTheme.headingFontFamily,
-                fontSize: 17,
-                fontWeight: FontWeight.bold,
-                color: AppTheme.neutralColor,
+              title: const Text(
+                'Akun Saya',
+                style: TextStyle(
+                  fontFamily: AppTheme.headingFontFamily,
+                  fontSize: 17,
+                  fontWeight: FontWeight.bold,
+                  color: AppTheme.neutralColor,
+                ),
+              ),
+              centerTitle: true,
+              actions: [
+                IconButton(
+                  key: const Key('buyer_profile_notification_button'),
+                  tooltip: 'Notifikasi',
+                  onPressed: () => showNotificationCenterSheet(
+                    context,
+                    role: domain.UserRole.buyer,
+                    onOrdersTap: () => Navigator.of(context).pushAndRemoveUntil(
+                      MaterialPageRoute(
+                        builder: (_) => const BuyerHomeScreen(initialTabIndex: 3),
+                      ),
+                      (route) => false,
+                    ),
+                    onChatTap: () => Navigator.of(context).pushAndRemoveUntil(
+                      MaterialPageRoute(
+                        builder: (_) => const BuyerHomeScreen(initialTabIndex: 2),
+                      ),
+                      (route) => false,
+                    ),
+                  ),
+                  icon: Badge(
+                    isLabelVisible: unreadNotifications > 0,
+                    label: Text('$unreadNotifications'),
+                    child: const Icon(
+                      Icons.notifications_none_rounded,
+                      color: AppTheme.neutralColor,
+                    ),
+                  ),
+                ),
+              ],
+              bottom: PreferredSize(
+                preferredSize: const Size.fromHeight(1),
+                child: Container(
+                  color: const Color(0xFFE2E8F0),
+                  height: 1,
+                ),
               ),
             ),
-            centerTitle: true,
-            bottom: PreferredSize(
-              preferredSize: const Size.fromHeight(1),
-              child: Container(
-                color: const Color(0xFFE2E8F0),
-                height: 1,
-              ),
-            ),
-          ),
-          body: ListView(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-            physics: const BouncingScrollPhysics(),
-            children: [
-              // 1. Kartu Profil Pembeli (Matching Screenshot media_1794370199378_944bf4ed.jpg)
+            body: ListView(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+              physics: const BouncingScrollPhysics(),
+              children: [
+                // 1. Kartu Profil Pembeli (Matching Screenshot media_1794370199378_944bf4ed.jpg)
               Container(
                 padding: const EdgeInsets.all(20),
                 decoration: BoxDecoration(
@@ -896,8 +938,9 @@ class _BuyerProfilePageState extends State<BuyerProfilePage> {
                   },
                 )
               : null,
-        );
-      },
+          );
+        },
+      ),
     );
   }
 }

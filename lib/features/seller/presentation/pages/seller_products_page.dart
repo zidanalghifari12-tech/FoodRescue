@@ -3,6 +3,7 @@ import 'package:foodrescue/core/theme/app_theme.dart';
 import 'package:foodrescue/features/home/models/feed_product_model.dart';
 import 'package:foodrescue/features/seller/data/seller_product_manager.dart';
 import 'package:foodrescue/features/seller/data/seller_profile_manager.dart';
+import 'package:foodrescue/features/seller/data/seller_transaction_manager.dart';
 import 'package:foodrescue/features/seller/presentation/pages/add_edit_product_page.dart';
 import 'package:foodrescue/features/seller/presentation/pages/seller_incoming_order_page.dart';
 import 'package:foodrescue/features/seller/presentation/widgets/seller_product_card.dart';
@@ -483,8 +484,10 @@ class _SellerProductsPageState extends State<SellerProductsPage> {
                         ),
                       ),
                       Text(
-                        profile.storeAddress.contains('Bandar Lampung')
-                            ? 'Bandar Lampung'
+                        profile.storeAddress.trim().isNotEmpty
+                            ? (profile.storeAddress.contains(',')
+                                ? profile.storeAddress.split(',').last.trim()
+                                : profile.storeAddress.trim())
                             : 'Bandar Lampung',
                         style: const TextStyle(
                           fontFamily: AppTheme.headingFontFamily,
@@ -559,46 +562,53 @@ class _SellerProductsPageState extends State<SellerProductsPage> {
             ),
             const SizedBox(width: 8),
 
-            // Icon Bell Notifikasi dengan Red Dot
-            InkWell(
-              onTap: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => const SellerIncomingOrderPage(),
+            // Icon Bell Notifikasi dengan Red Dot dinamis
+            ListenableBuilder(
+              listenable: SellerTransactionManager(),
+              builder: (context, _) {
+                final hasIncoming = SellerTransactionManager().incomingCount > 0;
+                return InkWell(
+                  onTap: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => const SellerIncomingOrderPage(),
+                      ),
+                    );
+                  },
+                  borderRadius: BorderRadius.circular(20),
+                  child: Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      Container(
+                        width: 32,
+                        height: 32,
+                        decoration: const BoxDecoration(
+                          shape: BoxShape.circle,
+                        ),
+                        child: const Icon(
+                          Icons.notifications_none_rounded,
+                          color: AppTheme.neutralColor,
+                          size: 21,
+                        ),
+                      ),
+                      if (hasIncoming)
+                        Positioned(
+                          top: 5,
+                          right: 5,
+                          child: Container(
+                            width: 7,
+                            height: 7,
+                            decoration: const BoxDecoration(
+                              color: Color(0xFFDC2626),
+                              shape: BoxShape.circle,
+                            ),
+                          ),
+                        ),
+                    ],
                   ),
                 );
               },
-              borderRadius: BorderRadius.circular(20),
-              child: Stack(
-                clipBehavior: Clip.none,
-                children: [
-                  Container(
-                    width: 32,
-                    height: 32,
-                    decoration: const BoxDecoration(
-                      shape: BoxShape.circle,
-                    ),
-                    child: const Icon(
-                      Icons.notifications_none_rounded,
-                      color: AppTheme.neutralColor,
-                      size: 21,
-                    ),
-                  ),
-                  Positioned(
-                    top: 5,
-                    right: 5,
-                    child: Container(
-                      width: 7,
-                      height: 7,
-                      decoration: const BoxDecoration(
-                        color: Color(0xFFDC2626),
-                        shape: BoxShape.circle,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
             ),
             const SizedBox(width: 8),
 

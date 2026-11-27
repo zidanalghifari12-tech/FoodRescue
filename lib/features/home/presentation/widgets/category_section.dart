@@ -5,6 +5,7 @@ import 'package:foodrescue/features/home/models/feed_category_model.dart';
 class CategorySection extends StatelessWidget {
   final List<FeedCategory> categories;
   final String? selectedCategory;
+  final Map<String, int>? categoryStockKg;
   final ValueChanged<String>? onCategorySelected;
   final VoidCallback? onSeeAllTap;
 
@@ -12,6 +13,7 @@ class CategorySection extends StatelessWidget {
     super.key,
     required this.categories,
     this.selectedCategory,
+    this.categoryStockKg,
     this.onCategorySelected,
     this.onSeeAllTap,
   });
@@ -27,15 +29,20 @@ class CategorySection extends StatelessWidget {
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text(
-                'Kategori Pakan',
-                style: TextStyle(
-                  fontFamily: AppTheme.headingFontFamily,
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
-                  color: AppTheme.neutralColor,
+              const Expanded(
+                child: Text(
+                  'Kategori Pakan',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontFamily: AppTheme.headingFontFamily,
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                    color: AppTheme.neutralColor,
+                  ),
                 ),
               ),
+              const SizedBox(width: 8),
               InkWell(
                 onTap: onSeeAllTap ??
                     () {
@@ -82,6 +89,12 @@ class CategorySection extends StatelessWidget {
             itemBuilder: (context, index) {
               final item = categories[index];
               final isSelected = selectedCategory == item.name;
+              final dynamicStockKg = categoryStockKg?[item.name];
+              final weightLabel = categoryStockKg == null
+                  ? item.weight
+                  : (dynamicStockKg != null && dynamicStockKg > 0
+                      ? '$dynamicStockKg Kg'
+                      : null);
 
               return InkWell(
                 onTap: () {
@@ -115,29 +128,30 @@ class CategorySection extends StatelessWidget {
                             size: 28,
                           ),
                         ),
-                        // Weight Badge Pill
-                        Positioned(
-                          bottom: -3,
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 6,
-                              vertical: 1.5,
-                            ),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFF065F46),
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                            child: Text(
-                              item.weight,
-                              style: const TextStyle(
-                                fontFamily: AppTheme.bodyFontFamily,
-                                fontSize: 9.5,
-                                fontWeight: FontWeight.bold,
-                                color: Colors.white,
+                        // Weight Badge Pill (hidden if live catalog has 0 Kg in category)
+                        if (weightLabel != null)
+                          Positioned(
+                            bottom: -3,
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                                vertical: 1.5,
+                              ),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFF065F46),
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              child: Text(
+                                weightLabel,
+                                style: const TextStyle(
+                                  fontFamily: AppTheme.bodyFontFamily,
+                                  fontSize: 9.5,
+                                  fontWeight: FontWeight.bold,
+                                  color: Colors.white,
+                                ),
                               ),
                             ),
                           ),
-                        ),
                       ],
                     ),
                     const SizedBox(height: 8),

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 class FeedProduct {
   final String id;
+  final String sellerId;
   final String sellerName;
   final String name;
   final String category;
@@ -30,6 +31,7 @@ class FeedProduct {
 
   const FeedProduct({
     required this.id,
+    this.sellerId = '',
     required this.sellerName,
     required this.name,
     required this.category,
@@ -57,6 +59,7 @@ class FeedProduct {
 
   FeedProduct copyWith({
     String? id,
+    String? sellerId,
     String? sellerName,
     String? name,
     String? category,
@@ -83,6 +86,7 @@ class FeedProduct {
   }) {
     return FeedProduct(
       id: id ?? this.id,
+      sellerId: sellerId ?? this.sellerId,
       sellerName: sellerName ?? this.sellerName,
       name: name ?? this.name,
       category: category ?? this.category,

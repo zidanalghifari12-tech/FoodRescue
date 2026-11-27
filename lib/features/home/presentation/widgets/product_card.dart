@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:foodrescue/core/theme/app_theme.dart';
 import 'package:foodrescue/features/home/models/feed_product_model.dart';
+import 'package:foodrescue/features/rating/data/rating_manager.dart';
 
 class ProductCard extends StatelessWidget {
   final FeedProduct product;
@@ -42,7 +43,7 @@ class ProductCard extends StatelessWidget {
           ClipRRect(
             borderRadius: BorderRadius.circular(10),
             child: Container(
-              height: 110,
+              height: 102,
               width: double.infinity,
               color: product.placeholderColor,
               child: Stack(
@@ -151,34 +152,69 @@ class ProductCard extends StatelessWidget {
           ),
           const SizedBox(height: 8),
 
-          // Seller Name
-          Text(
-            product.sellerName,
-            style: const TextStyle(
-              fontFamily: AppTheme.bodyFontFamily,
-              fontSize: 11,
-              color: Color(0xFF64748B),
-            ),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
+          // Seller Name + Optional Rating Badge (shown only if reviews exist)
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  product.sellerName,
+                  style: const TextStyle(
+                    fontFamily: AppTheme.bodyFontFamily,
+                    fontSize: 11,
+                    color: Color(0xFF64748B),
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              if (product.sellerId.isNotEmpty)
+                ListenableBuilder(
+                  listenable: RatingManager(),
+                  builder: (context, _) {
+                    final summary = RatingManager()
+                        .getSellerRatingSummary(product.sellerId);
+                    if (!summary.hasReviews) {
+                      return const SizedBox.shrink();
+                    }
+                    return Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const SizedBox(width: 4),
+                        const Icon(
+                          Icons.star_rounded,
+                          size: 12,
+                          color: Color(0xFFF59E0B),
+                        ),
+                        const SizedBox(width: 2),
+                        Text(
+                          summary.averageRating.toStringAsFixed(1),
+                          style: const TextStyle(
+                            fontFamily: AppTheme.headingFontFamily,
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.bold,
+                            color: Color(0xFF334155),
+                          ),
+                        ),
+                      ],
+                    );
+                  },
+                ),
+            ],
           ),
           const SizedBox(height: 2),
 
           // Product Name
-          SizedBox(
-            height: 36,
-            child: Text(
-              product.name,
-              style: const TextStyle(
-                fontFamily: AppTheme.headingFontFamily,
-                fontSize: 12.5,
-                fontWeight: FontWeight.bold,
-                color: AppTheme.neutralColor,
-                height: 1.25,
-              ),
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
+          Text(
+            product.name,
+            style: const TextStyle(
+              fontFamily: AppTheme.headingFontFamily,
+              fontSize: 12.5,
+              fontWeight: FontWeight.bold,
+              color: AppTheme.neutralColor,
+              height: 1.25,
             ),
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
           ),
           const SizedBox(height: 4),
 
@@ -205,21 +241,23 @@ class ProductCard extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 6),
+          const Spacer(),
 
           // Price
           Text(
             product.isFree
                 ? 'Gratis'
                 : 'Rp${_formatNumber(product.price)}${product.priceUnit}',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
             style: const TextStyle(
               fontFamily: AppTheme.headingFontFamily,
-              fontSize: 14.5,
+              fontSize: 14,
               fontWeight: FontWeight.w900,
               color: AppTheme.primaryColor,
             ),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 6),
 
           // Button: Lihat Detail
           SizedBox(

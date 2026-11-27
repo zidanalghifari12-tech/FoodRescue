@@ -1,340 +1,258 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
+import 'package:foodrescue/core/data/mock/repository_registry.dart';
+import 'package:foodrescue/core/domain/models/order_model.dart' as domain;
+import 'package:foodrescue/core/domain/models/payment_model.dart';
+import 'package:foodrescue/core/domain/repositories/auth_repository.dart';
+import 'package:foodrescue/core/domain/repositories/order_repository.dart';
+import 'package:foodrescue/core/domain/repositories/product_repository.dart';
+import 'package:foodrescue/core/domain/services/order_lifecycle_service.dart';
+import 'package:foodrescue/features/auth/data/auth_manager.dart';
 import 'package:foodrescue/features/buyer/models/cart_item_model.dart';
 import 'package:foodrescue/features/buyer/models/order_model.dart';
-import 'package:foodrescue/features/home/models/feed_product_model.dart';
+import 'package:foodrescue/features/buyer/models/order_ui_mapper.dart';
 
+/// Singleton reactive manager for Buyer orders backed by shared [OrderRepository]
+/// and [OrderLifecycleService].
 class OrderManager extends ChangeNotifier {
   static final OrderManager _instance = OrderManager._internal();
   factory OrderManager() => _instance;
 
+  OrderRepository? _boundOrderRepository;
+  AuthRepository? _boundAuthRepository;
+
   OrderManager._internal() {
-    _initDefaultOrders();
+    _bindRepositories();
+    RepositoryRegistry.instance.addConfigurationListener(_bindRepositories);
   }
 
-  final List<OrderModel> _orders = [];
-
-  List<OrderModel> get orders => List.unmodifiable(_orders);
-
-  int get completedCount =>
-      _orders.where((o) => o.orderStatus == OrderStatus.completed).length;
-
-  void _initDefaultOrders() {
-    // 1. Order PK-240318 (Toko Sayur Ibu Ida)
-    final productSayur = const FeedProduct(
-      id: 'prod_sayur_ida',
-      sellerName: 'Toko Sayur Ibu Ida',
-      name: 'Sisa Sayuran & Kol',
-      category: 'Sayur & Buah',
-      stock: '3 Kg',
-      price: 500,
-      priceUnit: '/Kg',
-      distanceKm: 2.8,
-      status: 'Segera',
-      placeholderIcon: Icons.eco_rounded,
-      placeholderColor: Color(0xFFDCFCE7),
-      locationAddress: 'Caringin, Lampung',
-      operatingHours: '06:00 - 11:00 WIB',
-    );
-
-    final productKelapa = const FeedProduct(
-      id: 'prod_kelapa',
-      sellerName: 'Parutan kelapa Mas Bejo',
-      name: 'Ampas Kelapa',
-      category: 'Sayur & Buah',
-      stock: '5 Kg',
-      price: 500,
-      priceUnit: '/Kg',
-      distanceKm: 3.5,
-      status: 'Tersedia',
-      placeholderIcon: Icons.grass_rounded,
-      placeholderColor: Color(0xFFDCFCE7),
-      locationAddress: 'Kedaton, Bandar Lampung',
-    );
-
-    final productTahu = const FeedProduct(
-      id: 'prod_tahu_yahu',
-      sellerName: 'Pabrik Tahu Yahu',
-      name: 'Ampas tahu Baru',
-      category: 'Olahan & Ampas',
-      stock: '10 Kg',
-      price: 2333,
-      priceUnit: '/Kg',
-      distanceKm: 4.2,
-      status: 'Tersedia',
-      placeholderIcon: Icons.local_drink_rounded,
-      placeholderColor: Color(0xFFE0F2FE),
-      locationAddress: 'Sukarame, Bandar Lampung',
-    );
-
-    _orders.addAll([
-      // Card 1: 18 Mar 2026 - Toko Sayur Ibu Ida (PK-240318)
-      OrderModel(
-        orderNumber: '#PK-240318',
-        items: [
-          CartItem(product: productSayur, quantity: 2, isSelected: true),
-        ],
-        storeName: 'Toko Sayur Ibu Ida',
-        storeAddress: 'Caringin, Lampung',
-        distanceKm: 2.8,
-        pickupSchedule: 'Hari ini',
-        pickupTime: 'Hari ini, 10:00 WIB',
-        notes: 'Bawa karung sendiri',
-        subtotal: 1000,
-        fee: 0,
-        total: 1000,
-        createdAt: DateTime(2026, 3, 18, 10, 12),
-        orderStatus: OrderStatus.readyForPickup,
-        displayProductName: 'Sayuran Hijau & Kol',
-        displayQuantity: '2Kg',
-        displayPriceUnit: 'Rp 500 /Kg',
-        displayIcon: Icons.eco_rounded,
-        displayIconBg: const Color(0xFFE0F2FE),
-        displayIconColor: const Color(0xFF059669),
-      ),
-
-      // Card 2: 11 Mar 2026 - Toko Sayur Pak Martini (PK-240311)
-      OrderModel(
-        orderNumber: '#PK-240311',
-        items: [
-          CartItem(
-            product: productSayur.copyWith(
-              sellerName: 'Toko Sayur Pak Martini',
-              name: 'Sayuran Hijau & Kol',
-            ),
-            quantity: 1,
-            isSelected: true,
-          ),
-        ],
-        storeName: 'Toko Sayur Pak Martini',
-        storeAddress: 'Way Halim, Lampung',
-        distanceKm: 3.1,
-        pickupSchedule: '11 Mar 2026',
-        pickupTime: '11 Mar 2026, 09:12 WIB',
-        notes: '',
-        subtotal: 500,
-        fee: 0,
-        total: 500,
-        createdAt: DateTime(2026, 3, 11, 9, 12),
-        orderStatus: OrderStatus.completed,
-        displayProductName: 'Sayuran Hijau & Kol',
-        displayQuantity: '1Kg',
-        displayPriceUnit: 'Rp 500 /Kg',
-        displayIcon: Icons.eco_rounded,
-        displayIconBg: const Color(0xFFE0F2FE),
-        displayIconColor: const Color(0xFF059669),
-      ),
-
-      // Card 3: 18 Feb 2026 - Parutan kelapa Mas Bejo (PK-240218)
-      OrderModel(
-        orderNumber: '#PK-240218',
-        items: [
-          CartItem(product: productKelapa, quantity: 2, isSelected: true),
-        ],
-        storeName: 'Parutan kelapa Mas Bejo',
-        storeAddress: 'Kedaton, Bandar Lampung',
-        distanceKm: 3.5,
-        pickupSchedule: '18 Feb 2026',
-        pickupTime: '18 Feb 2026, 10:20 WIB',
-        notes: '',
-        subtotal: 1000,
-        fee: 0,
-        total: 1000,
-        createdAt: DateTime(2026, 2, 18, 10, 20),
-        orderStatus: OrderStatus.completed,
-        displayProductName: 'Ampas Kelapa',
-        displayQuantity: '2Kg',
-        displayPriceUnit: 'Rp 500 /Kg',
-        displayIcon: Icons.grass_rounded,
-        displayIconBg: const Color(0xFFE0F2FE),
-        displayIconColor: const Color(0xFF059669),
-      ),
-
-      // Card 4: 12 Feb 2026 - Pabrik Tahu Yahu (PK-240212)
-      OrderModel(
-        orderNumber: '#PK-240212',
-        items: [
-          CartItem(product: productTahu, quantity: 6, isSelected: true),
-        ],
-        storeName: 'Pabrik Tahu Yahu',
-        storeAddress: 'Sukarame, Bandar Lampung',
-        distanceKm: 4.2,
-        pickupSchedule: '12 Feb 2026',
-        pickupTime: '12 Feb 2026, 09:25 WIB',
-        notes: '',
-        subtotal: 14000,
-        fee: 0,
-        total: 14000,
-        createdAt: DateTime(2026, 2, 12, 9, 25),
-        orderStatus: OrderStatus.completed,
-        displayProductName: 'Ampas tahu Baru',
-        displayQuantity: '6Kg',
-        displayPriceUnit: 'Rp 2.333 /Kg',
-        displayIcon: Icons.local_drink_rounded,
-        displayIconBg: const Color(0xFFE0F2FE),
-        displayIconColor: const Color(0xFF0284C7),
-      ),
-
-      // Additional completed transactions to total 12 selesai matching screenshot!
-      ...List.generate(9, (index) {
-        final day = 10 - index;
-        final orderNum = '#PK-24010$index';
-        return OrderModel(
-          orderNumber: orderNum,
-          items: [
-            CartItem(product: productSayur, quantity: 2, isSelected: true),
-          ],
-          storeName: 'Toko Sayur Ibu Ida',
-          storeAddress: 'Caringin, Lampung',
-          distanceKm: 2.8,
-          pickupSchedule: '$day Jan 2026',
-          pickupTime: '$day Jan 2026, 08:30 WIB',
-          notes: '',
-          subtotal: 1000,
-          fee: 0,
-          total: 1000,
-          createdAt: DateTime(2026, 1, day, 8, 30),
-          orderStatus: OrderStatus.completed,
-          displayProductName: 'Sayuran Hijau & Kol',
-          displayQuantity: '2Kg',
-          displayPriceUnit: 'Rp 500 /Kg',
-          displayIcon: Icons.eco_rounded,
-          displayIconBg: const Color(0xFFE0F2FE),
-          displayIconColor: const Color(0xFF059669),
-        );
-      }),
-    ]);
+  void _bindRepositories() {
+    if (_boundOrderRepository != null &&
+        _boundOrderRepository != _orderRepository) {
+      _boundOrderRepository!.removeListener(_onRepositoryChanged);
+    }
+    if (_boundAuthRepository != null &&
+        _boundAuthRepository != _authRepository) {
+      _boundAuthRepository!.removeListener(_onRepositoryChanged);
+    }
+    _boundOrderRepository = _orderRepository;
+    _boundAuthRepository = _authRepository;
+    _orderRepository.removeListener(_onRepositoryChanged);
+    _orderRepository.addListener(_onRepositoryChanged);
+    _authRepository.removeListener(_onRepositoryChanged);
+    _authRepository.addListener(_onRepositoryChanged);
   }
 
-  void addOrder(OrderModel order) {
-    _orders.insert(0, order);
+  OrderRepository get _orderRepository =>
+      RepositoryRegistry.instance.orderRepository;
+  ProductRepository get _productRepository =>
+      RepositoryRegistry.instance.productRepository;
+  AuthRepository get _authRepository =>
+      RepositoryRegistry.instance.authRepository;
+  OrderLifecycleService get _lifecycleService =>
+      RepositoryRegistry.instance.orderLifecycleService;
+
+  bool get _hasActiveBuyerSession => !AuthManager().wasExplicitlyLoggedOut;
+
+  final Map<String, String> _displayNameOverrides = {
+    'PK-240318': 'Sayuran Hijau & Kol',
+  };
+  final Map<String, String> _displayQuantityOverrides = {
+    'PK-240318': '2 Kg',
+  };
+
+  void _onRepositoryChanged() {
     notifyListeners();
   }
 
-  /// General method to update order status by orderNumber
-  bool updateOrderStatus(String orderNumber, OrderStatus newStatus) {
-    final cleanNum = orderNumber.startsWith('#')
-        ? orderNumber
-        : '#$orderNumber';
+  String get _activeBuyerId => _authRepository.getActiveBuyerSync().id;
 
-    final index = _orders.indexWhere(
-      (o) => o.orderNumber == cleanNum || o.orderNumber == orderNumber,
-    );
-
-    if (index != -1) {
-      _orders[index] = _orders[index].copyWith(orderStatus: newStatus);
-      notifyListeners();
-      return true;
-    }
-    return false;
-  }
-
-  /// Simulation method: Seller confirms order (moves from pendingConfirmation to processing)
-  bool confirmOrderBySeller(String orderNumber) {
-    return updateOrderStatus(orderNumber, OrderStatus.processing);
-  }
-
-  /// Alias for confirmOrderBySeller
-  bool confirmOrder(String orderNumber) => confirmOrderBySeller(orderNumber);
-
-  /// Simulation method: Seller finishes preparation (moves to readyForPickup)
-  bool markOrderReadyForPickup(String orderNumber) {
-    return updateOrderStatus(orderNumber, OrderStatus.readyForPickup);
-  }
-
-  /// Alias for markOrderReadyForPickup
-  bool setReadyForPickup(String orderNumber) => markOrderReadyForPickup(orderNumber);
-
-  /// Simulation method: Order is picked up / completed
-  bool completeOrder(String orderNumber) {
-    return updateOrderStatus(orderNumber, OrderStatus.completed);
-  }
-
-  /// Cancel order
-  bool cancelOrder(String orderNumber) {
-    final cleanNum = orderNumber.startsWith('#')
-        ? orderNumber
-        : '#$orderNumber';
-
-    final index = _orders.indexWhere(
-      (o) => o.orderNumber == cleanNum || o.orderNumber == orderNumber,
-    );
-
-    if (index != -1) {
-      final current = _orders[index];
-      if (!current.canBeCancelled) return false;
-
-      _orders[index] = current.copyWith(
-        orderStatus: OrderStatus.cancelled,
+  List<OrderModel> get orders {
+    return _orderRepository.getBuyerOrdersSync(_activeBuyerId).map((d) {
+      return OrderUiMapper.toBuyerOrder(
+        d,
+        productRepository: _productRepository,
+        overrideProductName: _displayNameOverrides[d.id],
+        overrideQuantity: _displayQuantityOverrides[d.id],
       );
-      notifyListeners();
+    }).toList();
+  }
+
+  int get completedCount =>
+      orders.where((o) => o.orderStatus == OrderStatus.completed).length;
+
+  /// Validates stock, splits items by sellerId, reduces stock, and creates orders.
+  Future<CheckoutResult> checkoutCartItems({
+    required List<CartItem> selectedItems,
+    required String pickupSchedule,
+    required String pickupTime,
+    String notes = '',
+    PaymentMethod? paymentMethod,
+    int serviceFeePerOrder = 0,
+    String? idempotencyKey,
+  }) async {
+    if (!_hasActiveBuyerSession) {
+      return CheckoutResult.failure(
+        'Sesi Anda telah berakhir. Silakan masuk kembali untuk membuat pesanan.',
+      );
+    }
+    final lines = selectedItems.map((item) {
+      final p = item.product;
+      return CheckoutLineInput(
+        productId: p.id,
+        sellerName: p.sellerName,
+        storeAddress: p.locationAddress,
+        distanceKm: p.distanceKm,
+        isOpen: p.isOpen,
+        productName: p.name,
+        unitPrice: p.price,
+        priceUnit: p.priceUnit,
+        quantity: item.quantity,
+        fallbackMaxStockKg: p.maxStockKg,
+      );
+    }).toList();
+
+    return _lifecycleService.checkout(
+      lines: lines,
+      pickupSchedule: pickupSchedule,
+      pickupTime: pickupTime,
+      notes: notes,
+      paymentMethod: paymentMethod,
+      serviceFeePerOrder: serviceFeePerOrder,
+      idempotencyKey: idempotencyKey,
+    );
+  }
+
+  void addOrder(OrderModel order) {
+    final normalizedId = domain.OrderModel.normalizeId(order.orderNumber);
+    if (order.displayProductName != null) {
+      _displayNameOverrides[normalizedId] = order.displayProductName!;
+    }
+    if (order.displayQuantity != null) {
+      _displayQuantityOverrides[normalizedId] = order.displayQuantity!;
+    }
+
+    String? resolvedSellerId;
+    if (order.items.isNotEmpty) {
+      resolvedSellerId = _productRepository
+          .getProductByIdSync(order.items.first.product.id)
+          ?.sellerId;
+    }
+
+    final domainOrder = OrderUiMapper.fromBuyerOrder(
+      order,
+      authRepository: _authRepository,
+      productRepository: _productRepository,
+      buyerId: _activeBuyerId,
+      sellerId: resolvedSellerId,
+    );
+    _orderRepository.createOrder(domainOrder);
+  }
+
+  bool updateOrderStatus(String orderNumber, OrderStatus status) {
+    if (!_hasActiveBuyerSession) return false;
+    final existing = _orderRepository.getOrderByIdSync(orderNumber);
+    if (existing == null ||
+        existing.buyerId != _activeBuyerId ||
+        !existing.status.canTransitionTo(status)) {
+      return false;
+    }
+    if (status == OrderStatus.cancelled) {
+      _lifecycleService.cancelOrder(
+        orderNumber,
+        reason: 'Dibatalkan oleh pembeli',
+      );
       return true;
     }
-    return false;
+    _orderRepository.updateOrderStatus(
+      orderNumber,
+      OrderUiMapper.fromBuyerOrderStatus(status),
+    );
+    return true;
+  }
+
+  bool confirmOrderBySeller(String orderNumber) =>
+      updateOrderStatus(orderNumber, OrderStatus.processing);
+
+  bool confirmOrder(String orderNumber) =>
+      updateOrderStatus(orderNumber, OrderStatus.processing);
+
+  bool markOrderReadyForPickup(String orderNumber) {
+    final existing = _orderRepository.getOrderByIdSync(orderNumber);
+    if (existing == null || existing.status.isTerminal) return false;
+    _lifecycleService.markReadyForPickup(orderNumber);
+    return true;
+  }
+
+  bool setReadyForPickup(String orderNumber) =>
+      markOrderReadyForPickup(orderNumber);
+
+  bool completeOrder(String orderNumber) {
+    final existing = _orderRepository.getOrderByIdSync(orderNumber);
+    if (existing == null || existing.status != OrderStatus.readyForPickup) {
+      return false;
+    }
+    _lifecycleService.completePickup(orderNumber);
+    return true;
+  }
+
+  bool cancelOrder(String orderNumber) {
+    if (!_hasActiveBuyerSession) return false;
+    final existing = _orderRepository.getOrderByIdSync(orderNumber);
+    if (existing == null ||
+        existing.buyerId != _activeBuyerId ||
+        existing.status.isTerminal) {
+      return false;
+    }
+    _lifecycleService.cancelOrder(
+      orderNumber,
+      reason: 'Dibatalkan oleh pembeli',
+    );
+    return true;
   }
 
   OrderModel? getOrder(String orderNumber) {
-    final cleanNum = orderNumber.startsWith('#')
-        ? orderNumber
-        : '#$orderNumber';
-
-    final index = _orders.indexWhere(
-      (o) => o.orderNumber == cleanNum || o.orderNumber == orderNumber,
+    final normalized = domain.OrderModel.normalizeId(orderNumber);
+    final d = _orderRepository.getOrderByIdSync(normalized);
+    if (d == null) return null;
+    return OrderUiMapper.toBuyerOrder(
+      d,
+      productRepository: _productRepository,
+      overrideProductName: _displayNameOverrides[d.id],
+      overrideQuantity: _displayQuantityOverrides[d.id],
     );
-
-    if (index != -1) {
-      return _orders[index];
-    }
-    return null;
   }
 
-  /// Filter orders by 5 status tabs and optional search query
   List<OrderModel> getFilteredOrders({
     String statusFilter = 'Semua',
     String searchQuery = '',
   }) {
-    final query = searchQuery.trim().toLowerCase();
+    final q = searchQuery.trim().toLowerCase();
+    return orders.where((order) {
+      final matchesFilter = switch (statusFilter) {
+        'Menunggu Konfirmasi' =>
+          order.orderStatus == OrderStatus.pendingConfirmation,
+        'Diproses' => order.orderStatus == OrderStatus.processing ||
+            order.orderStatus == OrderStatus.readyForPickup,
+        'Selesai' => order.orderStatus == OrderStatus.completed,
+        'Dibatalkan' => order.orderStatus == OrderStatus.cancelled,
+        _ => true,
+      };
+      if (!matchesFilter) return false;
+      if (q.isEmpty) return true;
+      return order.orderNumber.toLowerCase().contains(q) ||
+          order.storeName.toLowerCase().contains(q) ||
+          order.primaryProductName.toLowerCase().contains(q);
+    }).toList();
+  }
 
-    return _orders.where((order) {
-      // 1. Status Filter
-      if (statusFilter != 'Semua') {
-        switch (statusFilter) {
-          case 'Menunggu Konfirmasi':
-            if (order.orderStatus != OrderStatus.pendingConfirmation) {
-              return false;
-            }
-            break;
-          case 'Diproses':
-            if (order.orderStatus != OrderStatus.processing &&
-                order.orderStatus != OrderStatus.readyForPickup) {
-              return false;
-            }
-            break;
-          case 'Selesai':
-            if (order.orderStatus != OrderStatus.completed) {
-              return false;
-            }
-            break;
-          case 'Dibatalkan':
-            if (order.orderStatus != OrderStatus.cancelled) {
-              return false;
-            }
-            break;
-        }
-      }
-
-      // 2. Search Query Filter
-      if (query.isNotEmpty) {
-        final matchOrderNum = order.orderNumber.toLowerCase().contains(query);
-        final matchStore = order.storeName.toLowerCase().contains(query);
-        final matchProduct = order.primaryProductName.toLowerCase().contains(query);
-
-        if (!matchOrderNum && !matchStore && !matchProduct) {
-          return false;
-        }
-      }
-
-      return true;
-    }).toList()
-      ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+  void resetToDefault() {
+    _displayNameOverrides
+      ..clear()
+      ..['PK-240318'] = 'Sayuran Hijau & Kol';
+    _displayQuantityOverrides
+      ..clear()
+      ..['PK-240318'] = '2 Kg';
+    _orderRepository.reset();
+    _lifecycleService.resetTracking();
   }
 }

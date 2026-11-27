@@ -33,8 +33,24 @@ class _SellerChatDetailPageState extends State<SellerChatDetailPage> {
   void initState() {
     super.initState();
     _conversationId = widget.conversation.id;
-    // Mark as read immediately when entering chat
-    _chatManager.markAsRead(_conversationId);
+    // Mark as read immediately after mount to keep unread state synchronized
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        _chatManager.markAsRead(_conversationId);
+      }
+    });
+  }
+
+  String _formatPrice(int value) {
+    final str = value.toString();
+    final buffer = StringBuffer();
+    for (int i = 0; i < str.length; i++) {
+      if (i > 0 && (str.length - i) % 3 == 0) {
+        buffer.write('.');
+      }
+      buffer.write(str[i]);
+    }
+    return 'Rp$buffer';
   }
 
   @override
@@ -125,9 +141,11 @@ class _SellerChatDetailPageState extends State<SellerChatDetailPage> {
                 const SizedBox(height: 2),
                 Row(
                   children: [
-                    const Text(
-                      'Rp1.000 / Kg',
-                      style: TextStyle(
+                    Text(
+                      conv.productPrice <= 0
+                          ? 'Gratis'
+                          : '${_formatPrice(conv.productPrice)} / Kg',
+                      style: const TextStyle(
                         fontFamily: AppTheme.headingFontFamily,
                         fontSize: 12,
                         fontWeight: FontWeight.bold,
@@ -547,8 +565,45 @@ class _SellerChatDetailPageState extends State<SellerChatDetailPage> {
     return ListenableBuilder(
       listenable: _chatManager,
       builder: (context, _) {
-        final conv = _chatManager.getConversationById(_conversationId) ??
-            widget.conversation;
+        final conv = _chatManager.getConversationById(_conversationId);
+
+        if (conv == null) {
+          return Scaffold(
+            backgroundColor: const Color(0xFFF8FAFC),
+            appBar: AppBar(
+              backgroundColor: Colors.white,
+              elevation: 0.5,
+              leading: IconButton(
+                icon: const Icon(Icons.arrow_back_rounded,
+                    color: Color(0xFF0F172A)),
+                onPressed: () => Navigator.pop(context),
+              ),
+              title: const Text(
+                'Percakapan',
+                style: TextStyle(
+                  fontFamily: AppTheme.headingFontFamily,
+                  fontSize: 15,
+                  fontWeight: FontWeight.bold,
+                  color: Color(0xFF0F172A),
+                ),
+              ),
+            ),
+            body: const Center(
+              child: Padding(
+                padding: EdgeInsets.all(24),
+                child: Text(
+                  'Percakapan tidak tersedia untuk akun toko aktif.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontFamily: AppTheme.bodyFontFamily,
+                    fontSize: 13.5,
+                    color: Color(0xFF64748B),
+                  ),
+                ),
+              ),
+            ),
+          );
+        }
 
         return Scaffold(
           backgroundColor: const Color(0xFFF8FAFC),
@@ -669,16 +724,72 @@ class _SellerChatDetailPageState extends State<SellerChatDetailPage> {
                         ),
                       ),
                     ),
-                    // Message list
-                    ...conv.messages.map((m) {
-                      if (m.isOrderCard) {
-                        return _buildOrderCardBubble(m);
-                      } else if (m.isSeller) {
-                        return _buildSellerBubble(m);
-                      } else {
-                        return _buildBuyerBubble(m, conv.buyerAvatar);
-                      }
-                    }),
+                    if (conv.orderId != null && conv.orderId!.isNotEmpty)
+                      _buildOrderCardBubble(
+                        SellerChatMessage(
+                          id: 'order_ctx_${conv.orderId}',
+                          text: '',
+                          isSeller: false,
+                          time: conv.orderTime ?? conv.lastMessageTime,
+                          isOrderCard: true,
+                          orderId: conv.orderId,
+                          orderTitle: conv.orderStatusText ??
+                              'Pesanan ${conv.orderId}',
+                          orderSubtitle: conv.orderSummary ??
+                              '${conv.productWeight} ${conv.productName}',
+                          orderTime: conv.orderTime ?? conv.lastMessageTime,
+                        ),
+                      ),
+                    if (conv.messages.isEmpty)
+                      Container(
+                        margin: const EdgeInsets.symmetric(vertical: 28),
+                        padding: const EdgeInsets.all(20),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(color: const Color(0xFFE2E8F0)),
+                        ),
+                        child: Column(
+                          children: [
+                            const Icon(
+                              Icons.chat_bubble_outline_rounded,
+                              size: 36,
+                              color: Color(0xFF94A3B8),
+                            ),
+                            const SizedBox(height: 10),
+                            Text(
+                              'Belum ada pesan dengan ${conv.buyerName}',
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(
+                                fontFamily: AppTheme.headingFontFamily,
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.bold,
+                                color: AppTheme.neutralColor,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            const Text(
+                              'Kirim pesan atau gunakan balasan cepat untuk mengonfirmasi ketersediaan pakan.',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                fontFamily: AppTheme.bodyFontFamily,
+                                fontSize: 12,
+                                color: Color(0xFF64748B),
+                              ),
+                            ),
+                          ],
+                        ),
+                      )
+                    else
+                      ...conv.messages.map((m) {
+                        if (m.isOrderCard) {
+                          return _buildOrderCardBubble(m);
+                        } else if (m.isSeller) {
+                          return _buildSellerBubble(m);
+                        } else {
+                          return _buildBuyerBubble(m, conv.buyerAvatar);
+                        }
+                      }),
                   ],
                 ),
               ),

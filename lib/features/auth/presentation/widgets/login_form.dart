@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:foodrescue/core/theme/app_theme.dart';
-import 'package:foodrescue/features/auth/presentation/pages/seller_login_screen.dart';
+import 'package:foodrescue/features/auth/data/auth_manager.dart';
+import 'package:foodrescue/features/auth/models/auth_user_model.dart';
+import 'package:foodrescue/features/auth/presentation/pages/buyer_whatsapp_login_screen.dart';
 import 'package:foodrescue/features/home/presentation/pages/buyer_home_screen.dart';
 import 'package:foodrescue/features/seller/presentation/pages/seller_main_screen.dart';
 
@@ -31,22 +33,37 @@ class _LoginFormState extends State<LoginForm> {
     super.dispose();
   }
 
-  void _handleLogin() {
+  void _handleLogin() async {
     if (_formKey.currentState?.validate() ?? false) {
-      final identifier = _identifierController.text.trim().toLowerCase();
-      final isSeller = identifier.contains('toko') ||
-          identifier.contains('penjual') ||
-          identifier.contains('seller');
+      final identifier = _identifierController.text.trim();
+      final password = _passwordController.text.trim();
 
-      if (isSeller) {
-        Navigator.of(context).pushAndRemoveUntil(
-          MaterialPageRoute(builder: (_) => const SellerMainScreen()),
-          (route) => false,
-        );
+      final result = await AuthManager().loginWithEmailOrPhone(
+        identifier: identifier,
+        password: password,
+      );
+
+      if (!mounted) return;
+
+      if (result.success) {
+        if (result.role == UserRole.seller) {
+          Navigator.of(context).pushAndRemoveUntil(
+            MaterialPageRoute(builder: (_) => const SellerMainScreen()),
+            (route) => false,
+          );
+        } else {
+          Navigator.of(context).pushAndRemoveUntil(
+            MaterialPageRoute(builder: (_) => const BuyerHomeScreen()),
+            (route) => false,
+          );
+        }
       } else {
-        Navigator.of(context).pushAndRemoveUntil(
-          MaterialPageRoute(builder: (_) => const BuyerHomeScreen()),
-          (route) => false,
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(result.errorMessage ?? 'Gagal masuk akun'),
+            backgroundColor: const Color(0xFFEF4444),
+            behavior: SnackBarBehavior.floating,
+          ),
         );
       }
     }
@@ -54,31 +71,18 @@ class _LoginFormState extends State<LoginForm> {
 
   void _handleWhatsAppOtp() {
     Navigator.of(context).push(
-      MaterialPageRoute(builder: (_) => const SellerLoginScreen()),
+      MaterialPageRoute(builder: (_) => const BuyerWhatsappLoginScreen()),
     );
   }
 
-  void _handleGoogleLogin() {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text(
-          'Simulasi: Menghubungkan ke Akun Google...',
-          style: TextStyle(fontFamily: AppTheme.bodyFontFamily),
-        ),
-        backgroundColor: AppTheme.neutralColor,
-        behavior: SnackBarBehavior.floating,
-      ),
-    );
-  }
-
-  void _showForgotPasswordDialog() {
-    showDialog(
+  Future<void> _handleGoogleLogin() async {
+    final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: Colors.white,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: const Text(
-          'Lupa Kata Sandi',
+          'Simulasi Masuk Google',
           style: TextStyle(
             fontFamily: AppTheme.headingFontFamily,
             fontWeight: FontWeight.bold,
@@ -86,7 +90,7 @@ class _LoginFormState extends State<LoginForm> {
           ),
         ),
         content: const Text(
-          'Tautan pemulihan kata sandi akan dikirimkan ke nomor WhatsApp atau email terdaftar Anda.',
+          'Mode simulasi: masuk menggunakan akun Google Pembeli terdaftar (Ahmad Fauzi • ahmad.fauzi@gmail.com).',
           style: TextStyle(
             fontFamily: AppTheme.bodyFontFamily,
             color: AppTheme.neutralColor,
@@ -94,43 +98,199 @@ class _LoginFormState extends State<LoginForm> {
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text(
-              'Tutup',
-              style: TextStyle(
-                fontFamily: AppTheme.bodyFontFamily,
-                fontWeight: FontWeight.w600,
-                color: AppTheme.primaryColor,
-              ),
-            ),
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Batal'),
           ),
           ElevatedButton(
-            onPressed: () {
-              Navigator.of(ctx).pop();
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text(
-                    'Simulasi: Tautan reset kata sandi telah dikirim!',
-                    style: TextStyle(fontFamily: AppTheme.bodyFontFamily),
-                  ),
-                  backgroundColor: AppTheme.primaryColor,
-                  behavior: SnackBarBehavior.floating,
-                ),
-              );
-            },
+            onPressed: () => Navigator.of(ctx).pop(true),
             style: ElevatedButton.styleFrom(
               backgroundColor: AppTheme.primaryColor,
               foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(10),
-              ),
             ),
-            child: const Text(
-              'Kirim Tautan',
-              style: TextStyle(fontFamily: AppTheme.headingFontFamily),
-            ),
+            child: const Text('Lanjutkan'),
           ),
         ],
+      ),
+    );
+
+    if (confirmed != true || !mounted) return;
+
+    final res = await AuthManager().loginWithGoogle(
+      expectedRole: UserRole.buyer,
+    );
+    if (!mounted) return;
+
+    if (!res.success || res.user == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(res.errorMessage ?? 'Login Google gagal.'),
+          backgroundColor: const Color(0xFFEF4444),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
+
+    Navigator.of(context).pushReplacement(
+      MaterialPageRoute(builder: (_) => const BuyerHomeScreen()),
+    );
+  }
+
+  void _showForgotPasswordDialog() {
+    final identifierController = TextEditingController();
+    final newPasswordController = TextEditingController();
+    final confirmController = TextEditingController();
+    String? inlineError;
+
+    showDialog(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          backgroundColor: Colors.white,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          title: const Text(
+            'Reset Kata Sandi (Simulasi)',
+            style: TextStyle(
+              fontFamily: AppTheme.headingFontFamily,
+              fontWeight: FontWeight.bold,
+              color: AppTheme.neutralColor,
+            ),
+          ),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Masukkan email atau nomor WhatsApp terdaftar untuk mengatur kata sandi baru.',
+                  style: TextStyle(
+                    fontFamily: AppTheme.bodyFontFamily,
+                    fontSize: 12.5,
+                    color: Color(0xFF64748B),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  key: const Key('forgot_identifier_field'),
+                  controller: identifierController,
+                  decoration: const InputDecoration(
+                    labelText: 'Email atau No. WhatsApp',
+                    hintText: 'parmanpratama01@gmail.com',
+                    border: OutlineInputBorder(),
+                    isDense: true,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  key: const Key('forgot_new_password_field'),
+                  controller: newPasswordController,
+                  obscureText: true,
+                  decoration: const InputDecoration(
+                    labelText: 'Kata Sandi Baru (min. 8 karakter)',
+                    border: OutlineInputBorder(),
+                    isDense: true,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  key: const Key('forgot_confirm_password_field'),
+                  controller: confirmController,
+                  obscureText: true,
+                  decoration: const InputDecoration(
+                    labelText: 'Ulangi Kata Sandi Baru',
+                    border: OutlineInputBorder(),
+                    isDense: true,
+                  ),
+                ),
+                if (inlineError != null) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    inlineError!,
+                    style: const TextStyle(
+                      fontFamily: AppTheme.bodyFontFamily,
+                      fontSize: 12,
+                      color: Color(0xFFDC2626),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: const Text(
+                'Batal',
+                style: TextStyle(
+                  fontFamily: AppTheme.bodyFontFamily,
+                  fontWeight: FontWeight.w600,
+                  color: Color(0xFF64748B),
+                ),
+              ),
+            ),
+            ElevatedButton(
+              key: const Key('forgot_submit_button'),
+              onPressed: () async {
+                final id = identifierController.text.trim();
+                final newPass = newPasswordController.text;
+                final confirmPass = confirmController.text;
+                if (id.isEmpty) {
+                  setDialogState(() {
+                    inlineError = 'Email atau nomor WhatsApp wajib diisi.';
+                  });
+                  return;
+                }
+                if (newPass.length < 8) {
+                  setDialogState(() {
+                    inlineError = 'Kata sandi baru minimal 8 karakter.';
+                  });
+                  return;
+                }
+                if (newPass != confirmPass) {
+                  setDialogState(() {
+                    inlineError = 'Konfirmasi kata sandi tidak cocok.';
+                  });
+                  return;
+                }
+
+                final res = await AuthManager().resetPassword(
+                  identifier: id,
+                  newPassword: newPass,
+                );
+                if (!ctx.mounted) return;
+                if (!res.success) {
+                  setDialogState(() {
+                    inlineError = res.errorMessage ?? 'Reset gagal.';
+                  });
+                  return;
+                }
+                Navigator.of(ctx).pop();
+                if (!mounted) return;
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text(
+                      'Kata sandi berhasil diperbarui. Silakan masuk dengan kata sandi baru.',
+                      style: TextStyle(fontFamily: AppTheme.bodyFontFamily),
+                    ),
+                    backgroundColor: AppTheme.primaryColor,
+                    behavior: SnackBarBehavior.floating,
+                  ),
+                );
+              },
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppTheme.primaryColor,
+                foregroundColor: Colors.white,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
+              ),
+              child: const Text(
+                'Simpan Sandi',
+                style: TextStyle(fontFamily: AppTheme.headingFontFamily),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

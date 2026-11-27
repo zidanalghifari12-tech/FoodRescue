@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:foodrescue/core/theme/app_theme.dart';
+import 'package:foodrescue/features/auth/data/auth_manager.dart';
 import 'package:foodrescue/features/auth/presentation/pages/auth_screen.dart';
+import 'package:foodrescue/features/home/presentation/pages/buyer_home_screen.dart';
+import 'package:foodrescue/features/seller/presentation/pages/seller_main_screen.dart';
 
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
@@ -29,12 +32,20 @@ class _SplashScreenState extends State<SplashScreen>
 
     _animationController.addStatusListener((status) {
       if (status == AnimationStatus.completed) {
-        Future.delayed(const Duration(milliseconds: 400), () {
-          if (mounted) {
-            Navigator.of(context).pushReplacement(
-              MaterialPageRoute(builder: (_) => const AuthScreen()),
-            );
+        Future.delayed(const Duration(milliseconds: 400), () async {
+          final hasSession = await AuthManager().restoreSession();
+          if (!mounted) return;
+          final Widget destination;
+          if (hasSession) {
+            destination = AuthManager().isSeller
+                ? const SellerMainScreen()
+                : const BuyerHomeScreen();
+          } else {
+            destination = const AuthScreen();
           }
+          Navigator.of(context).pushReplacement(
+            MaterialPageRoute(builder: (_) => destination),
+          );
         });
       }
     });

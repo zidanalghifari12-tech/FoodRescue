@@ -4,6 +4,8 @@ import 'package:foodrescue/features/buyer/models/order_model.dart';
 import 'package:foodrescue/features/buyer/presentation/pages/order_confirmation_page.dart';
 import 'package:foodrescue/features/history/data/order_manager.dart';
 import 'package:foodrescue/features/home/presentation/pages/buyer_home_screen.dart';
+import 'package:foodrescue/features/rating/data/rating_manager.dart';
+import 'package:foodrescue/features/rating/presentation/widgets/rating_bottom_sheet.dart';
 
 class TransactionHistoryPage extends StatefulWidget {
   final bool showBottomNav;
@@ -243,6 +245,133 @@ class _TransactionHistoryPageState extends State<TransactionHistoryPage> {
                     ),
                   ],
                 ),
+                if (order.orderStatus == OrderStatus.completed) ...[
+                  const SizedBox(height: 10),
+                  Builder(
+                    builder: (ctx) {
+                      final existingRating =
+                          RatingManager().getRatingForOrder(order.orderNumber);
+                      final cleanId =
+                          order.orderNumber.replaceFirst('#', '').trim();
+                      return Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          if (existingRating != null)
+                            Expanded(
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const Icon(
+                                    Icons.star_rounded,
+                                    size: 16,
+                                    color: Color(0xFFF59E0B),
+                                  ),
+                                  const SizedBox(width: 4),
+                                  Flexible(
+                                    child: Text(
+                                      '${existingRating.rating}.0/5 · Sudah dinilai',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        fontFamily: AppTheme.bodyFontFamily,
+                                        fontSize: 11.5,
+                                        fontWeight: FontWeight.w600,
+                                        color: Color(0xFF475569),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            )
+                          else
+                            const Expanded(
+                              child: Text(
+                                'Bagaimana pengalaman Anda?',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontFamily: AppTheme.bodyFontFamily,
+                                  fontSize: 11.5,
+                                  color: Color(0xFF64748B),
+                                ),
+                              ),
+                            ),
+                          const SizedBox(width: 8),
+                          SizedBox(
+                            height: 32,
+                            child: existingRating == null
+                                ? ElevatedButton.icon(
+                                    key: Key('rate_order_$cleanId'),
+                                    onPressed: () =>
+                                        RatingBottomSheet.showSubmitSheet(
+                                      context,
+                                      order: order,
+                                    ),
+                                    icon: const Icon(
+                                      Icons.star_outline_rounded,
+                                      size: 15,
+                                    ),
+                                    label: const Text(
+                                      'Beri Rating',
+                                      style: TextStyle(
+                                        fontFamily: AppTheme.headingFontFamily,
+                                        fontSize: 11.5,
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
+                                    style: ElevatedButton.styleFrom(
+                                      backgroundColor: const Color(0xFFF59E0B),
+                                      foregroundColor: Colors.white,
+                                      elevation: 0,
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 12,
+                                      ),
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(18),
+                                      ),
+                                    ),
+                                  )
+                                : OutlinedButton.icon(
+                                    key: Key('view_rating_$cleanId'),
+                                    onPressed: () =>
+                                        RatingBottomSheet.showViewSheet(
+                                      context,
+                                      rating: existingRating,
+                                      order: order,
+                                    ),
+                                    icon: const Icon(
+                                      Icons.star_rounded,
+                                      size: 15,
+                                      color: Color(0xFFF59E0B),
+                                    ),
+                                    label: const Text(
+                                      'Lihat Rating',
+                                      style: TextStyle(
+                                        fontFamily: AppTheme.headingFontFamily,
+                                        fontSize: 11.5,
+                                        fontWeight: FontWeight.bold,
+                                        color: Color(0xFF047857),
+                                      ),
+                                    ),
+                                    style: OutlinedButton.styleFrom(
+                                      backgroundColor: const Color(0xFFF0FDF4),
+                                      side: const BorderSide(
+                                        color: Color(0xFFA7F3D0),
+                                      ),
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 12,
+                                      ),
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(18),
+                                      ),
+                                    ),
+                                  ),
+                          ),
+                        ],
+                      );
+                    },
+                  ),
+                ],
               ],
             ),
           ),
@@ -254,7 +383,7 @@ class _TransactionHistoryPageState extends State<TransactionHistoryPage> {
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: _orderManager,
+      listenable: Listenable.merge([_orderManager, RatingManager()]),
       builder: (context, _) {
         final filteredOrders = _orderManager.getFilteredOrders(
           statusFilter: _selectedFilter,

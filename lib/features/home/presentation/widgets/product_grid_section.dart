@@ -5,19 +5,23 @@ import 'package:foodrescue/features/home/presentation/widgets/product_card.dart'
 
 class ProductGridSection extends StatelessWidget {
   final List<FeedProduct> products;
+  final bool hasCatalogProducts;
   final ValueChanged<FeedProduct>? onFavoriteToggle;
   final ValueChanged<FeedProduct>? onDetailTap;
   final VoidCallback? onFilterRadiusTap;
   final VoidCallback? onResetFilter;
+  final VoidCallback? onRefreshCatalog;
   final String activeRadiusLabel;
 
   const ProductGridSection({
     super.key,
     required this.products,
+    this.hasCatalogProducts = true,
     this.onFavoriteToggle,
     this.onDetailTap,
     this.onFilterRadiusTap,
     this.onResetFilter,
+    this.onRefreshCatalog,
     this.activeRadiusLabel = 'Filter Radius',
   });
 
@@ -106,20 +110,29 @@ class ProductGridSection extends StatelessWidget {
                 children: [
                   Container(
                     padding: const EdgeInsets.all(14),
-                    decoration: const BoxDecoration(
-                      color: Color(0xFFF1F5F9),
+                    decoration: BoxDecoration(
+                      color: hasCatalogProducts
+                          ? const Color(0xFFF1F5F9)
+                          : const Color(0xFFECFDF5),
                       shape: BoxShape.circle,
                     ),
-                    child: const Icon(
-                      Icons.search_off_rounded,
+                    child: Icon(
+                      hasCatalogProducts
+                          ? Icons.search_off_rounded
+                          : Icons.inventory_2_outlined,
                       size: 36,
-                      color: Color(0xFF94A3B8),
+                      color: hasCatalogProducts
+                          ? const Color(0xFF94A3B8)
+                          : AppTheme.primaryColor,
                     ),
                   ),
                   const SizedBox(height: 12),
-                  const Text(
-                    'Tidak ada pakan yang cocok',
-                    style: TextStyle(
+                  Text(
+                    hasCatalogProducts
+                        ? 'Tidak ada pakan yang cocok'
+                        : 'Belum ada surplus pakan tersedia di sekitar Anda.',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
                       fontFamily: AppTheme.headingFontFamily,
                       fontSize: 14,
                       fontWeight: FontWeight.bold,
@@ -127,16 +140,40 @@ class ProductGridSection extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 4),
-                  const Text(
-                    'Coba ubah kata kunci atau sesuaikan filter radius & kategori.',
+                  Text(
+                    hasCatalogProducts
+                        ? 'Coba ubah kata kunci atau sesuaikan filter radius & kategori.'
+                        : 'Silakan periksa kembali nanti atau ubah filter pencarian.',
                     textAlign: TextAlign.center,
-                    style: TextStyle(
+                    style: const TextStyle(
                       fontFamily: AppTheme.bodyFontFamily,
                       fontSize: 12,
                       color: Color(0xFF64748B),
                     ),
                   ),
-                  if (onResetFilter != null) ...[
+                  if (!hasCatalogProducts && onRefreshCatalog != null) ...[
+                    const SizedBox(height: 14),
+                    OutlinedButton.icon(
+                      onPressed: onRefreshCatalog,
+                      icon: const Icon(Icons.refresh_rounded, size: 16),
+                      label: const Text(
+                        'Muat Ulang',
+                        style: TextStyle(
+                          fontFamily: AppTheme.headingFontFamily,
+                          fontSize: 12,
+                          fontWeight: FontWeight.bold,
+                          color: AppTheme.primaryColor,
+                        ),
+                      ),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: AppTheme.primaryColor,
+                        side: const BorderSide(color: AppTheme.primaryColor),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                      ),
+                    ),
+                  ] else if (onResetFilter != null) ...[
                     const SizedBox(height: 14),
                     OutlinedButton(
                       onPressed: onResetFilter,
@@ -165,11 +202,14 @@ class ProductGridSection extends StatelessWidget {
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
               itemCount: products.length,
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                 crossAxisCount: 2,
                 crossAxisSpacing: 12,
                 mainAxisSpacing: 12,
-                childAspectRatio: 0.61,
+                mainAxisExtent: 274 *
+                    MediaQuery.textScalerOf(context)
+                        .scale(1.0)
+                        .clamp(1.0, 1.35),
               ),
               itemBuilder: (context, index) {
                 final product = products[index];

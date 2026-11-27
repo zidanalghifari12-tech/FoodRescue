@@ -21,6 +21,15 @@ class _CheckoutPageState extends State<CheckoutPage> {
   final TextEditingController _notesController = TextEditingController();
   String _selectedSchedule = 'Hari ini';
   String _selectedTime = '10:00 WIB';
+  bool _isSubmitting = false;
+  late final String _checkoutRequestKey;
+
+  @override
+  void initState() {
+    super.initState();
+    _checkoutRequestKey =
+        'chk_${DateTime.now().microsecondsSinceEpoch}';
+  }
 
   @override
   void dispose() {
@@ -28,49 +37,67 @@ class _CheckoutPageState extends State<CheckoutPage> {
     super.dispose();
   }
 
-  void _handleCreateOrder(List<CartItem> selectedItems, int totalCost) {
-    if (selectedItems.isEmpty) return;
+  Future<void> _handleCreateOrder(List<CartItem> selectedItems) async {
+    if (_isSubmitting || selectedItems.isEmpty) return;
 
-    final primaryProduct = selectedItems.first.product;
+    setState(() {
+      _isSubmitting = true;
+    });
 
-    // Generate unique order number (e.g., #PK-240318 or timestamp-based)
-    final orderIdSuffix = DateTime.now().millisecondsSinceEpoch.toString().substring(7);
-    final orderNumber = '#PK-$orderIdSuffix';
+    try {
+      final orderManager = OrderManager();
+      final result = await orderManager.checkoutCartItems(
+        selectedItems: List.from(selectedItems),
+        pickupSchedule: _selectedSchedule,
+        pickupTime: _selectedTime,
+        notes: _notesController.text.trim(),
+        idempotencyKey: _checkoutRequestKey,
+      );
 
-    final order = OrderModel(
-      orderNumber: orderNumber,
-      items: List.from(selectedItems),
-      storeName: primaryProduct.sellerName,
-      storeAddress: primaryProduct.locationAddress,
-      distanceKm: primaryProduct.distanceKm,
-      pickupSchedule: _selectedSchedule,
-      pickupTime: '$_selectedSchedule, $_selectedTime',
-      notes: _notesController.text.trim(),
-      subtotal: totalCost,
-      fee: 0,
-      total: totalCost,
-      createdAt: DateTime.now(),
-      orderStatus: OrderStatus.pendingConfirmation,
-    );
+      if (!mounted) return;
 
-    // Add order to OrderManager for transaction history tracking
-    OrderManager().addOrder(order);
+      if (!result.success || result.createdOrders.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              result.errorMessage ?? 'Gagal membuat pesanan. Periksa stok produk.',
+            ),
+            backgroundColor: const Color(0xFFDC2626),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+        return;
+      }
 
-    // Remove ordered items from CartManager
-    final cartManager = CartManager();
-    for (final item in selectedItems) {
-      cartManager.removeItem(item.product.id);
-    }
+      // Remove ordered items from CartManager only after repository commit
+      final cartManager = CartManager();
+      for (final item in selectedItems) {
+        cartManager.removeItem(item.product.id);
+      }
 
-    // Navigate to OrderConfirmationPage
-    Navigator.of(context).pushReplacement(
-      MaterialPageRoute(
-        builder: (_) => OrderConfirmationPage(
-          order: order,
-          returnToHomeOnBack: true,
+      final createdUiOrders = result.createdOrders
+          .map((o) => orderManager.getOrder(o.orderNumber))
+          .whereType<OrderModel>()
+          .toList();
+
+      if (createdUiOrders.isEmpty) return;
+
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute(
+          builder: (_) => OrderConfirmationPage(
+            order: createdUiOrders.first,
+            additionalOrders: createdUiOrders.skip(1).toList(),
+            returnToHomeOnBack: true,
+          ),
         ),
-      ),
-    );
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isSubmitting = false;
+        });
+      }
+    }
   }
 
   @override
@@ -219,6 +246,41 @@ class _CheckoutPageState extends State<CheckoutPage> {
                     const SizedBox(height: 14),
 
                     // 4. Ringkasan Pembayaran
+                    if (itemsBySeller.length > 1) ...[
+                      Container(
+                        margin: const EdgeInsets.only(bottom: 12),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 10,
+                        ),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFF0FDF4),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: const Color(0xFFBBF7D0)),
+                        ),
+                        child: Row(
+                          children: [
+                            const Icon(
+                              Icons.store_mall_directory_outlined,
+                              size: 18,
+                              color: Color(0xFF047857),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                'Pesanan akan dipisah menjadi ${itemsBySeller.length} nomor pesanan sesuai toko.',
+                                style: const TextStyle(
+                                  fontFamily: AppTheme.bodyFontFamily,
+                                  fontSize: 12,
+                                  color: Color(0xFF065F46),
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                     CheckoutPaymentSummary(
                       subtotal: totalCost,
                       fee: 0,
@@ -252,8 +314,9 @@ class _CheckoutPageState extends State<CheckoutPage> {
                       width: double.infinity,
                       height: 48,
                       child: ElevatedButton(
-                        onPressed: () =>
-                            _handleCreateOrder(selectedItems, totalCost),
+                        onPressed: _isSubmitting
+                            ? null
+                            : () => _handleCreateOrder(selectedItems),
                         style: ElevatedButton.styleFrom(
                           backgroundColor: const Color(0xFF047857),
                           foregroundColor: Colors.white,

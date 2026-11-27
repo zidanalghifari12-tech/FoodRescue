@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:foodrescue/core/theme/app_theme.dart';
 import '../../data/seller_chat_manager.dart';
 import '../../data/seller_profile_manager.dart';
+import '../../data/seller_transaction_manager.dart';
 import '../../models/seller_chat_model.dart';
 import 'seller_chat_detail_page.dart';
 import 'seller_incoming_order_page.dart';
@@ -78,18 +79,18 @@ class _SellerChatListPageState extends State<SellerChatListPage> {
                   color: const Color(0xFFF1F5F9),
                   borderRadius: BorderRadius.circular(20),
                 ),
-                child: const Row(
+                child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(Icons.location_on_outlined,
+                    const Icon(Icons.location_on_outlined,
                         size: 14, color: Color(0xFF047857)),
-                    SizedBox(width: 4),
+                    const SizedBox(width: 4),
                     Flexible(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Text(
+                          const Text(
                             'AREA PAKAN',
                             style: TextStyle(
                               fontFamily: AppTheme.bodyFontFamily,
@@ -100,10 +101,18 @@ class _SellerChatListPageState extends State<SellerChatListPage> {
                             ),
                           ),
                           Text(
-                            'Bandar Lampung',
+                            _sellerManager.profile.storeAddress.trim().isNotEmpty
+                                ? (_sellerManager.profile.storeAddress
+                                        .contains(',')
+                                    ? _sellerManager.profile.storeAddress
+                                        .split(',')
+                                        .last
+                                        .trim()
+                                    : _sellerManager.profile.storeAddress.trim())
+                                : 'Bandar Lampung',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
+                            style: const TextStyle(
                               fontFamily: AppTheme.headingFontFamily,
                               fontSize: 11.5,
                               fontWeight: FontWeight.bold,
@@ -113,7 +122,7 @@ class _SellerChatListPageState extends State<SellerChatListPage> {
                         ],
                       ),
                     ),
-                    Icon(Icons.keyboard_arrow_down_rounded,
+                    const Icon(Icons.keyboard_arrow_down_rounded,
                         size: 14, color: Color(0xFF64748B)),
                   ],
                 ),
@@ -174,38 +183,45 @@ class _SellerChatListPageState extends State<SellerChatListPage> {
             ),
             const SizedBox(width: 8),
 
-            // Bell with Unread Dot
-            Stack(
-              clipBehavior: Clip.none,
-              children: [
-                IconButton(
-                  tooltip: 'Pesanan Masuk',
-                  onPressed: () {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => const SellerIncomingOrderPage(),
-                      ),
-                    );
-                  },
-                  icon: const Icon(Icons.notifications_none_rounded,
-                      color: Color(0xFF334155), size: 22),
-                  padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints(),
-                ),
-                Positioned(
-                  top: 0,
-                  right: 0,
-                  child: Container(
-                    width: 7,
-                    height: 7,
-                    decoration: const BoxDecoration(
-                      color: Color(0xFFEF4444),
-                      shape: BoxShape.circle,
+            // Bell with Dynamic Incoming Order Dot
+            ListenableBuilder(
+              listenable: SellerTransactionManager(),
+              builder: (context, _) {
+                final hasIncoming = SellerTransactionManager().incomingCount > 0;
+                return Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    IconButton(
+                      tooltip: 'Pesanan Masuk',
+                      onPressed: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => const SellerIncomingOrderPage(),
+                          ),
+                        );
+                      },
+                      icon: const Icon(Icons.notifications_none_rounded,
+                          color: Color(0xFF334155), size: 22),
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints(),
                     ),
-                  ),
-                ),
-              ],
+                    if (hasIncoming)
+                      Positioned(
+                        top: 0,
+                        right: 0,
+                        child: Container(
+                          width: 7,
+                          height: 7,
+                          decoration: const BoxDecoration(
+                            color: Color(0xFFEF4444),
+                            shape: BoxShape.circle,
+                          ),
+                        ),
+                      ),
+                  ],
+                );
+              },
             ),
             const SizedBox(width: 8),
 
@@ -483,7 +499,9 @@ class _SellerChatListPageState extends State<SellerChatListPage> {
                         const SizedBox(width: 4),
                         Flexible(
                           child: Text(
-                            '${chat.productName} • ${chat.productWeight}',
+                            chat.orderId != null && chat.orderId!.isNotEmpty
+                                ? '${chat.orderId} • ${chat.productName} • ${chat.productWeight}'
+                                : '${chat.productName} • ${chat.productWeight}',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(

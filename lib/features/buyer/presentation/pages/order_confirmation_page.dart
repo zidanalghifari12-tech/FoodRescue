@@ -6,14 +6,18 @@ import 'package:foodrescue/features/chat/presentation/pages/store_chat_page.dart
 import 'package:foodrescue/features/history/data/order_manager.dart';
 import 'package:foodrescue/features/history/presentation/pages/order_qr_page.dart';
 import 'package:foodrescue/features/home/presentation/pages/buyer_home_screen.dart';
+import 'package:foodrescue/features/rating/data/rating_manager.dart';
+import 'package:foodrescue/features/rating/presentation/widgets/rating_bottom_sheet.dart';
 
 class OrderConfirmationPage extends StatefulWidget {
   final OrderModel order;
+  final List<OrderModel> additionalOrders;
   final bool returnToHomeOnBack;
 
   const OrderConfirmationPage({
     super.key,
     required this.order,
+    this.additionalOrders = const [],
     this.returnToHomeOnBack = false,
   });
 
@@ -23,11 +27,14 @@ class OrderConfirmationPage extends StatefulWidget {
 
 class _OrderConfirmationPageState extends State<OrderConfirmationPage> {
   late OrderModel _currentOrder;
+  late List<OrderModel> _allOrders;
+  int _selectedOrderIndex = 0;
 
   @override
   void initState() {
     super.initState();
-    _currentOrder = widget.order;
+    _allOrders = [widget.order, ...widget.additionalOrders];
+    _currentOrder = _allOrders.first;
   }
 
   String _formatNumber(int number) {
@@ -138,12 +145,17 @@ class _OrderConfirmationPageState extends State<OrderConfirmationPage> {
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: OrderManager(),
+      listenable: Listenable.merge([OrderManager(), RatingManager()]),
       builder: (context, _) {
+        final selectedTemplate = _allOrders[_selectedOrderIndex];
         final currentOrder =
-            OrderManager().getOrder(widget.order.orderNumber) ?? _currentOrder;
+            OrderManager().getOrder(selectedTemplate.orderNumber) ??
+                selectedTemplate;
         final canCancel = currentOrder.canBeCancelled;
         final isQrActive = currentOrder.isQrActive;
+        final isCompleted = currentOrder.orderStatus == OrderStatus.completed;
+        final existingRating =
+            RatingManager().getRatingForOrder(currentOrder.orderNumber);
 
         return Scaffold(
           backgroundColor: const Color(0xFFF8FAFC),
@@ -204,6 +216,63 @@ class _OrderConfirmationPageState extends State<OrderConfirmationPage> {
           body: ListView(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
             children: [
+              if (_allOrders.length > 1) ...[
+                Container(
+                  margin: const EdgeInsets.only(bottom: 12),
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF0FDF4),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: const Color(0xFFBBF7D0)),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '${_allOrders.length} Pesanan Dibuat (Per Toko)',
+                        style: const TextStyle(
+                          fontFamily: AppTheme.headingFontFamily,
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.bold,
+                          color: Color(0xFF047857),
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: Row(
+                          children: List.generate(_allOrders.length, (idx) {
+                            final ord = _allOrders[idx];
+                            final isSelected = idx == _selectedOrderIndex;
+                            return Padding(
+                              padding: const EdgeInsets.only(right: 8),
+                              child: ChoiceChip(
+                                label: Text('${ord.orderNumber} (${ord.storeName})'),
+                                selected: isSelected,
+                                onSelected: (_) {
+                                  setState(() {
+                                    _selectedOrderIndex = idx;
+                                    _currentOrder = ord;
+                                  });
+                                },
+                                selectedColor: const Color(0xFF047857),
+                                labelStyle: TextStyle(
+                                  fontFamily: AppTheme.bodyFontFamily,
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: isSelected
+                                      ? Colors.white
+                                      : const Color(0xFF334155),
+                                ),
+                              ),
+                            );
+                          }),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
               // 1. Status Pesanan Card (Matching Screenshot 2 & Updated Status Specs)
               Container(
                 padding: const EdgeInsets.all(16),
@@ -855,6 +924,75 @@ class _OrderConfirmationPageState extends State<OrderConfirmationPage> {
                           ),
                         ),
                       ),
+                    ),
+                  ],
+
+                  // Button 4: Beri Rating / Lihat Rating (Hanya ketika pesanan Selesai)
+                  if (isCompleted) ...[
+                    const SizedBox(height: 10),
+                    SizedBox(
+                      width: double.infinity,
+                      height: 46,
+                      child: existingRating == null
+                          ? ElevatedButton.icon(
+                              onPressed: () =>
+                                  RatingBottomSheet.showSubmitSheet(
+                                context,
+                                order: currentOrder,
+                              ),
+                              icon: const Icon(
+                                Icons.star_outline_rounded,
+                                size: 20,
+                                color: Colors.white,
+                              ),
+                              label: const Text(
+                                'Beri Rating',
+                                style: TextStyle(
+                                  fontFamily: AppTheme.headingFontFamily,
+                                  fontSize: 14.5,
+                                  fontWeight: FontWeight.bold,
+                                  color: Colors.white,
+                                ),
+                              ),
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: const Color(0xFFF59E0B),
+                                foregroundColor: Colors.white,
+                                elevation: 0,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(24),
+                                ),
+                              ),
+                            )
+                          : OutlinedButton.icon(
+                              onPressed: () => RatingBottomSheet.showViewSheet(
+                                context,
+                                rating: existingRating,
+                                order: currentOrder,
+                              ),
+                              icon: const Icon(
+                                Icons.star_rounded,
+                                size: 20,
+                                color: Color(0xFFF59E0B),
+                              ),
+                              label: Text(
+                                'Lihat Rating (${existingRating.rating}.0 ★)',
+                                style: const TextStyle(
+                                  fontFamily: AppTheme.headingFontFamily,
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.bold,
+                                  color: Color(0xFF047857),
+                                ),
+                              ),
+                              style: OutlinedButton.styleFrom(
+                                backgroundColor: const Color(0xFFF0FDF4),
+                                side: const BorderSide(
+                                  color: Color(0xFFA7F3D0),
+                                ),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(24),
+                                ),
+                              ),
+                            ),
                     ),
                   ],
                 ],

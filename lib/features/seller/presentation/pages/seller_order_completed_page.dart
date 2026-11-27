@@ -25,13 +25,18 @@ class SellerOrderCompletedPage extends StatelessWidget {
               color: Color(0xFF64748B),
             ),
           ),
-          Text(
-            value,
-            style: TextStyle(
-              fontFamily: AppTheme.headingFontFamily,
-              fontSize: 13,
-              fontWeight: FontWeight.bold,
-              color: isGreen ? const Color(0xFF047857) : AppTheme.neutralColor,
+          const SizedBox(width: 12),
+          Flexible(
+            child: Text(
+              value,
+              textAlign: TextAlign.right,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontFamily: AppTheme.headingFontFamily,
+                fontSize: 13,
+                fontWeight: FontWeight.bold,
+                color: isGreen ? const Color(0xFF047857) : AppTheme.neutralColor,
+              ),
             ),
           ),
         ],

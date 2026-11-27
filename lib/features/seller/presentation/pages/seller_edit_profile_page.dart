@@ -76,27 +76,60 @@ class _SellerEditProfilePageState extends State<SellerEditProfilePage> {
     super.dispose();
   }
 
-  void _saveProfile() {
+  Future<void> _saveProfile() async {
     if (_formKey.currentState?.validate() ?? false) {
-      _sellerManager.updateProfile(
-        storeName: _storeNameController.text.trim(),
-        ownerName: _ownerNameController.text.trim(),
-        phone: _phoneController.text.trim(),
-        email: _emailController.text.trim(),
-        storeAddress: _addressController.text.trim(),
-        description: _descriptionController.text.trim(),
-        locationLandmark: _landmarkController.text.trim(),
-        pickupStartTime: _startTimeController.text.trim(),
-        pickupEndTime: _endTimeController.text.trim(),
-        categories: _selectedCategories,
-        openDays: _selectedDays,
-        businessCategory: _selectedCategories.isNotEmpty
-            ? _selectedCategories.first
-            : 'Sayur & Buah',
-        operatingHours:
-            'Setiap Hari, ${_startTimeController.text.trim()} – ${_endTimeController.text.trim()} WIB',
-      );
+      if (_selectedCategories.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Pilih minimal 1 kategori pakan toko.'),
+            backgroundColor: Color(0xFFDC2626),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+        return;
+      }
+      if (_selectedDays.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Pilih minimal 1 hari operasional toko.'),
+            backgroundColor: Color(0xFFDC2626),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+        return;
+      }
+      try {
+        _sellerManager.updateProfile(
+          storeName: _storeNameController.text.trim(),
+          ownerName: _ownerNameController.text.trim(),
+          phone: _phoneController.text.trim(),
+          email: _emailController.text.trim(),
+          storeAddress: _addressController.text.trim(),
+          description: _descriptionController.text.trim(),
+          locationLandmark: _landmarkController.text.trim(),
+          pickupStartTime: _startTimeController.text.trim(),
+          pickupEndTime: _endTimeController.text.trim(),
+          categories: _selectedCategories,
+          openDays: _selectedDays,
+          businessCategory: _selectedCategories.isNotEmpty
+              ? _selectedCategories.first
+              : 'Sayur & Buah',
+          operatingHours:
+              'Setiap Hari, ${_startTimeController.text.trim()} – ${_endTimeController.text.trim()} WIB',
+        );
+      } on StateError catch (err) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(err.message),
+            backgroundColor: const Color(0xFFDC2626),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+        return;
+      }
 
+      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Profil toko berhasil disimpan!'),
@@ -489,9 +522,17 @@ class _SellerEditProfilePageState extends State<SellerEditProfilePage> {
                           contentPadding: const EdgeInsets.symmetric(
                               horizontal: 14, vertical: 12),
                         ),
-                        validator: (val) => val == null || val.trim().isEmpty
-                            ? 'Nomor telepon wajib diisi'
-                            : null,
+                        validator: (val) {
+                          final trimmed = val?.trim() ?? '';
+                          if (trimmed.isEmpty) {
+                            return 'Nomor telepon wajib diisi';
+                          }
+                          final digits = trimmed.replaceAll(RegExp(r'\D'), '');
+                          if (digits.length < 8) {
+                            return 'Nomor telepon minimal 8 digit';
+                          }
+                          return null;
+                        },
                       ),
                       const SizedBox(height: 14),
                       _buildFieldLabel('Email'),
@@ -510,9 +551,18 @@ class _SellerEditProfilePageState extends State<SellerEditProfilePage> {
                           contentPadding: const EdgeInsets.symmetric(
                               horizontal: 14, vertical: 12),
                         ),
-                        validator: (val) => val == null || val.trim().isEmpty
-                            ? 'Email wajib diisi'
-                            : null,
+                        validator: (val) {
+                          final trimmed = val?.trim() ?? '';
+                          if (trimmed.isEmpty) {
+                            return 'Email wajib diisi';
+                          }
+                          final emailRegex =
+                              RegExp(r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,}$');
+                          if (!emailRegex.hasMatch(trimmed)) {
+                            return 'Format email tidak valid';
+                          }
+                          return null;
+                        },
                       ),
                     ],
                   ),

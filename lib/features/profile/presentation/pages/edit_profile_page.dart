@@ -321,7 +321,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
 
     await Future.delayed(const Duration(milliseconds: 400));
 
-    _profileManager.updateProfile(
+    final error = await _profileManager.saveProfileChanges(
       name: name,
       phone: phone,
       email: email,
@@ -335,6 +335,18 @@ class _EditProfilePageState extends State<EditProfilePage> {
     setState(() {
       _isLoading = false;
     });
+
+    if (error != null) {
+      ScaffoldMessenger.of(context).clearSnackBars();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(error),
+          backgroundColor: const Color(0xFFDC2626),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
 
     ScaffoldMessenger.of(context).clearSnackBars();
     ScaffoldMessenger.of(context).showSnackBar(

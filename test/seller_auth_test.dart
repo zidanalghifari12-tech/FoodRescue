@@ -6,6 +6,7 @@ import 'package:foodrescue/features/auth/presentation/pages/seller_login_screen.
 import 'package:foodrescue/features/auth/presentation/pages/seller_otp_verification_screen.dart';
 import 'package:foodrescue/features/auth/presentation/pages/seller_register_screen.dart';
 import 'package:foodrescue/features/seller/data/seller_profile_manager.dart';
+import 'package:foodrescue/features/seller/presentation/pages/seller_store_profile_page.dart';
 
 void main() {
   setUp(() {
@@ -77,7 +78,7 @@ void main() {
     await tester.enterText(textFields.at(0), 'Toko Berkah');
     await tester.enterText(textFields.at(1), 'Budi Santoso');
     await tester.enterText(textFields.at(2), 'Jl. Merdeka No. 10');
-    await tester.enterText(textFields.at(3), '081234567890');
+    await tester.enterText(textFields.at(3), '081299988877');
     await tester.enterText(textFields.at(4), 'budi@gmail.com');
     await tester.enterText(textFields.at(5), 'password123');
     await tester.enterText(textFields.at(6), 'password123');
@@ -139,7 +140,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         theme: AppTheme.lightTheme,
-        home: const SellerOtpVerificationScreen(phoneNumber: '+62 812–8901–2345'),
+        home: const SellerOtpVerificationScreen(phoneNumber: '+62 812–3456–7890'),
       ),
     );
     await tester.pumpAndSettle();
@@ -160,8 +161,10 @@ void main() {
     await tester.pump(const Duration(milliseconds: 700));
     await tester.pumpAndSettle();
 
-    // Should navigate to SellerMainScreen
-    expect(find.text('Dashboard Penjual'), findsOneWidget);
-    expect(find.text('Aksi Cepat'), findsOneWidget);
+    // Should navigate to SellerMainScreen (landing on clean Toko Saya without Dashboard Penjual)
+    expect(find.byType(SellerStoreProfilePage), findsOneWidget);
+    expect(find.text('Pengaturan Operasional'), findsOneWidget);
+    expect(find.text('Dashboard Penjual'), findsNothing);
+    expect(find.text('Aksi Cepat'), findsNothing);
   });
 }

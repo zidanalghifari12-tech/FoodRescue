@@ -101,9 +101,11 @@ class _FeedFilterBottomSheetState extends State<FeedFilterBottomSheet> {
     );
 
     return widget.allProducts.where((p) {
-      if (tempFilter.selectedCategories.isNotEmpty &&
-          !tempFilter.selectedCategories.contains(p.category)) {
-        return false;
+      if (tempFilter.selectedCategories.isNotEmpty) {
+        final matchedCat = tempFilter.selectedCategories.any(
+          (cat) => FeedFilter.matchesCategory(cat, p.category),
+        );
+        if (!matchedCat) return false;
       }
       if (p.distanceKm > tempFilter.radiusKm) {
         return false;
@@ -671,6 +673,8 @@ class _FeedFilterBottomSheetState extends State<FeedFilterBottomSheet> {
                   icon: const Icon(Icons.filter_alt_outlined, size: 18),
                   label: Text(
                     'Terapkan Filter ($matchedCount Hasil Ditemukan)',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
                       fontFamily: AppTheme.headingFontFamily,
                       fontSize: 14,

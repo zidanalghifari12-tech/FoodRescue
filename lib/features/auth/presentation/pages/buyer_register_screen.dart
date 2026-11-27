@@ -1,8 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:foodrescue/core/theme/app_theme.dart';
+import 'package:foodrescue/features/auth/data/auth_manager.dart';
+import 'package:foodrescue/features/auth/models/auth_user_model.dart';
 import 'package:foodrescue/features/auth/presentation/pages/auth_screen.dart';
 import 'package:foodrescue/features/auth/presentation/pages/buyer_register_success_screen.dart';
+import 'package:foodrescue/features/auth/presentation/pages/buyer_whatsapp_register_screen.dart';
 import 'package:foodrescue/features/auth/presentation/widgets/app_logo_header.dart';
+import 'package:foodrescue/features/home/presentation/pages/buyer_home_screen.dart';
 
 class BuyerRegisterScreen extends StatefulWidget {
   const BuyerRegisterScreen({super.key});
@@ -16,6 +20,7 @@ class _BuyerRegisterScreenState extends State<BuyerRegisterScreen> {
 
   final _nameController = TextEditingController();
   final _emailController = TextEditingController();
+  final _phoneController = TextEditingController();
   final _passwordController = TextEditingController();
   final _confirmPasswordController = TextEditingController();
 
@@ -23,11 +28,13 @@ class _BuyerRegisterScreenState extends State<BuyerRegisterScreen> {
   bool _obscureConfirmPassword = true;
   bool _agreedToTerms = false;
   bool _showTermsError = false;
+  String? _submitError;
 
   @override
   void dispose() {
     _nameController.dispose();
     _emailController.dispose();
+    _phoneController.dispose();
     _passwordController.dispose();
     _confirmPasswordController.dispose();
     super.dispose();
@@ -42,14 +49,40 @@ class _BuyerRegisterScreenState extends State<BuyerRegisterScreen> {
     );
   }
 
-  void _handleRegister() {
+  Future<void> _handleRegister() async {
     setState(() {
       _showTermsError = !_agreedToTerms;
+      _submitError = null;
     });
 
     final isFormValid = _formKey.currentState?.validate() ?? false;
 
     if (isFormValid && _agreedToTerms) {
+      final res = await AuthManager().registerBuyer(
+        name: _nameController.text.trim(),
+        phone: _phoneController.text.trim(),
+        email: _emailController.text.trim(),
+        password: _passwordController.text,
+        authMethod: AuthMethod.emailPassword,
+      );
+
+      if (!mounted) return;
+
+      if (!res.success) {
+        final msg = res.errorMessage ?? 'Pendaftaran akun Pembeli gagal.';
+        setState(() {
+          _submitError = msg;
+        });
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(msg),
+            backgroundColor: const Color(0xFFEF4444),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+        return;
+      }
+
       Navigator.of(context).pushReplacement(
         MaterialPageRoute(
           builder: (_) => const BuyerRegisterSuccessScreen(),
@@ -58,17 +91,35 @@ class _BuyerRegisterScreenState extends State<BuyerRegisterScreen> {
     }
   }
 
-  void _handleSocialRegister(String provider) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          'Simulasi: Mendaftar dengan $provider...',
-          style: const TextStyle(fontFamily: AppTheme.bodyFontFamily),
+  Future<void> _handleSocialRegister(String provider) async {
+    if (provider == 'WhatsApp') {
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute(
+          builder: (_) => const BuyerWhatsappRegisterScreen(),
         ),
-        backgroundColor: AppTheme.primaryColor,
-        behavior: SnackBarBehavior.floating,
-      ),
-    );
+      );
+      return;
+    }
+
+    if (provider == 'Google') {
+      final res = await AuthManager().loginWithGoogle(
+        expectedRole: UserRole.buyer,
+      );
+      if (!mounted) return;
+      if (!res.success) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(res.errorMessage ?? 'Masuk Google gagal.'),
+            backgroundColor: const Color(0xFFEF4444),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+        return;
+      }
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute(builder: (_) => const BuyerHomeScreen()),
+      );
+    }
   }
 
   Widget _buildFieldLabel(String label) {
@@ -340,6 +391,47 @@ class _BuyerRegisterScreenState extends State<BuyerRegisterScreen> {
                       ),
                       const SizedBox(height: 14),
 
+                      // Field: Nomor WhatsApp (Opsional)
+                      const Padding(
+                        padding: EdgeInsets.only(bottom: 6.0),
+                        child: Text(
+                          'Nomor WhatsApp (Opsional)',
+                          style: TextStyle(
+                            fontFamily: AppTheme.headingFontFamily,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: AppTheme.neutralColor,
+                          ),
+                        ),
+                      ),
+                      TextFormField(
+                        key: const Key('buyer_register_phone_field'),
+                        controller: _phoneController,
+                        keyboardType: TextInputType.phone,
+                        style: const TextStyle(
+                          fontFamily: AppTheme.bodyFontFamily,
+                          fontSize: 13.5,
+                          color: AppTheme.neutralColor,
+                        ),
+                        decoration: _buildInputDecoration(
+                          hintText: '081234567890',
+                          prefixIcon: const Icon(
+                            Icons.phone_outlined,
+                            color: Color(0xFF94A3B8),
+                            size: 20,
+                          ),
+                        ),
+                        validator: (value) {
+                          final digits =
+                              (value ?? '').replaceAll(RegExp(r'\D'), '');
+                          if (digits.isNotEmpty && digits.length < 9) {
+                            return 'Nomor WhatsApp minimal 9 digit';
+                          }
+                          return null;
+                        },
+                      ),
+                      const SizedBox(height: 14),
+
                       // Field: Kata Sandi
                       _buildFieldLabel('Kata Sandi'),
                       TextFormField(
@@ -514,6 +606,32 @@ class _BuyerRegisterScreenState extends State<BuyerRegisterScreen> {
                               fontFamily: AppTheme.bodyFontFamily,
                               fontSize: 11.5,
                               color: Color(0xFFEF4444),
+                            ),
+                          ),
+                        ),
+                      ],
+                      if (_submitError != null) ...[
+                        const SizedBox(height: 10),
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 10,
+                          ),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFFEF2F2),
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(
+                              color: const Color(0xFFFECACA),
+                            ),
+                          ),
+                          child: Text(
+                            _submitError!,
+                            style: const TextStyle(
+                              fontFamily: AppTheme.bodyFontFamily,
+                              fontSize: 12.5,
+                              color: Color(0xFFB91C1C),
+                              fontWeight: FontWeight.w500,
                             ),
                           ),
                         ),

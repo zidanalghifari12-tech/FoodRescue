@@ -1,106 +1,83 @@
 import 'package:flutter/foundation.dart';
+import 'package:foodrescue/core/data/mock/repository_registry.dart';
+import 'package:foodrescue/core/domain/models/order_model.dart' as domain;
+import 'package:foodrescue/core/domain/repositories/auth_repository.dart';
+import 'package:foodrescue/core/domain/repositories/order_repository.dart';
+import 'package:foodrescue/core/domain/services/order_lifecycle_service.dart';
+import 'package:foodrescue/features/auth/data/auth_manager.dart';
+import 'package:foodrescue/features/buyer/models/order_ui_mapper.dart';
 import '../models/seller_transaction_model.dart';
 
 class SellerTransactionManager extends ChangeNotifier {
-  static final SellerTransactionManager _instance = SellerTransactionManager._internal();
+  static final SellerTransactionManager _instance =
+      SellerTransactionManager._internal();
 
   factory SellerTransactionManager() => _instance;
 
+  OrderRepository? _boundOrderRepository;
+  AuthRepository? _boundAuthRepository;
+
   SellerTransactionManager._internal() {
-    _initInitialData();
+    _bindRepositories();
+    RepositoryRegistry.instance.addConfigurationListener(_bindRepositories);
   }
 
-  final List<SellerTransactionModel> _transactions = [];
-
-  List<SellerTransactionModel> get transactions => List.unmodifiable(_transactions);
-
-  void _initInitialData() {
-    _transactions.clear();
-    _transactions.addAll([
-      SellerTransactionModel(
-        id: 'PK-240319',
-        buyerName: 'Rina Wulandari',
-        productId: 'FRS-8842',
-        productName: 'Sayuran Sayur Hijau',
-        weightKg: 3,
-        price: 1000,
-        totalPrice: 3000,
-        pickupTime: 'Batas: Sore ini 15:20 WIB',
-        status: SellerTransactionStatus.menungguPengambilan,
-        createdAt: DateTime.now().subtract(const Duration(minutes: 30)),
-        imageAsset: 'assets/images/vegetables.png',
-        notes: 'Membawa tas belanja sendiri',
-      ),
-      SellerTransactionModel(
-        id: 'PK-240320',
-        buyerName: 'Budi Santoso',
-        productId: 'FRS-8843',
-        productName: 'Sayuran Hijau & Kol',
-        weightKg: 2,
-        price: 1000,
-        totalPrice: 2000,
-        pickupTime: 'Batas: Sore ini 17:00 WIB',
-        status: SellerTransactionStatus.menungguPengambilan,
-        createdAt: DateTime.now().subtract(const Duration(hours: 1)),
-        imageAsset: 'assets/images/vegetables.png',
-        notes: 'Kemasan disediakan toko',
-      ),
-      SellerTransactionModel(
-        id: 'PK-240318',
-        buyerName: 'Nadia Putri',
-        productId: 'FRS-8842',
-        productName: 'Sayuran Sayur Hijau',
-        weightKg: 1,
-        price: 1000,
-        totalPrice: 1000,
-        pickupTime: 'Hari ini, 10:15 WIB',
-        status: SellerTransactionStatus.selesai,
-        createdAt: DateTime.now().subtract(const Duration(hours: 4)),
-        imageAsset: 'assets/images/vegetables.png',
-      ),
-      SellerTransactionModel(
-        id: 'PK-240317',
-        buyerName: 'Siti Sarah',
-        productId: 'FRS-8842',
-        productName: 'Sayuran Hijau',
-        weightKg: 1,
-        price: 1000,
-        totalPrice: 1000,
-        pickupTime: 'Hari ini, 09:30 WIB',
-        status: SellerTransactionStatus.selesai,
-        createdAt: DateTime.now().subtract(const Duration(hours: 6)),
-        imageAsset: 'assets/images/vegetables.png',
-      ),
-      // Seed completed historical transactions so initial baseline is exactly 20 Kg and Rp 100.000
-      SellerTransactionModel(
-        id: 'PK-240316',
-        buyerName: 'Ahmad Fauzi',
-        productId: 'FRS-8841',
-        productName: 'Sayuran Campur Segar',
-        weightKg: 18,
-        price: 5444,
-        totalPrice: 98000,
-        pickupTime: 'Kemarin, 16:00 WIB',
-        status: SellerTransactionStatus.selesai,
-        createdAt: DateTime.now().subtract(const Duration(days: 1)),
-        imageAsset: 'assets/images/vegetables.png',
-      ),
-      SellerTransactionModel(
-        id: 'PK-240310',
-        buyerName: 'Doni Pratama',
-        productId: 'FRS-8840',
-        productName: 'Sayuran Kol',
-        weightKg: 2,
-        price: 1000,
-        totalPrice: 2000,
-        pickupTime: '2 hari lalu',
-        status: SellerTransactionStatus.dibatalkan,
-        createdAt: DateTime.now().subtract(const Duration(days: 2)),
-        imageAsset: 'assets/images/vegetables.png',
-        notes: 'Pembeli membatalkan pesanan',
-      ),
-    ]);
+  void _bindRepositories() {
+    if (_boundOrderRepository != null &&
+        _boundOrderRepository != _orderRepository) {
+      _boundOrderRepository!.removeListener(_onRepositoryChanged);
+    }
+    if (_boundAuthRepository != null &&
+        _boundAuthRepository != _authRepository) {
+      _boundAuthRepository!.removeListener(_onRepositoryChanged);
+    }
+    _boundOrderRepository = _orderRepository;
+    _boundAuthRepository = _authRepository;
+    _orderRepository.removeListener(_onRepositoryChanged);
+    _orderRepository.addListener(_onRepositoryChanged);
+    _authRepository.removeListener(_onRepositoryChanged);
+    _authRepository.addListener(_onRepositoryChanged);
   }
+
+  OrderRepository get _orderRepository =>
+      RepositoryRegistry.instance.orderRepository;
+  AuthRepository get _authRepository =>
+      RepositoryRegistry.instance.authRepository;
+  OrderLifecycleService get _lifecycleService =>
+      RepositoryRegistry.instance.orderLifecycleService;
+
+  bool get _hasActiveSellerSession => !AuthManager().wasExplicitlyLoggedOut;
+
+  void _onRepositoryChanged() {
+    notifyListeners();
+  }
+
+  String get _activeSellerId => _authRepository.getActiveSellerSync().id;
+
+  List<SellerTransactionModel> get _allSellerOrders => _orderRepository
+      .getSellerOrdersSync(_activeSellerId)
+      .map(OrderUiMapper.toSellerTransaction)
+      .toList();
+
+  List<SellerTransactionModel> get _transactions => _allSellerOrders
+      .where((t) => t.status != SellerTransactionStatus.menungguKonfirmasi)
+      .toList();
+
+  List<SellerTransactionModel> get allOrders =>
+      List.unmodifiable(_allSellerOrders);
+
+  List<SellerTransactionModel> get transactions =>
+      List.unmodifiable(_transactions);
+
+  List<SellerTransactionModel> get incomingOrders => _allSellerOrders
+      .where((t) => t.status == SellerTransactionStatus.menungguKonfirmasi)
+      .toList();
+
+  int get incomingCount => incomingOrders.length;
+
+  int get processingCount => _allSellerOrders
+      .where((t) => t.status == SellerTransactionStatus.diproses)
+      .length;
 
   int get totalRescuedKg {
     return _transactions
@@ -146,6 +123,12 @@ class SellerTransactionManager extends ChangeNotifier {
 
   List<SellerTransactionModel> getFiltered(String filter) {
     switch (filter) {
+      case 'Menunggu Konfirmasi':
+        return List.unmodifiable(incomingOrders);
+      case 'Diproses':
+        return _transactions
+            .where((t) => t.status == SellerTransactionStatus.diproses)
+            .toList();
       case 'Perlu Diambil':
         return _transactions
             .where((t) => t.status == SellerTransactionStatus.menungguPengambilan)
@@ -164,72 +147,202 @@ class SellerTransactionManager extends ChangeNotifier {
     }
   }
 
-  void confirmPickup(String id) {
-    final index = _transactions.indexWhere((t) => t.id == id);
-    if (index != -1) {
-      final existing = _transactions[index];
-      _transactions[index] = existing.copyWith(
-        status: SellerTransactionStatus.selesai,
-        pickupTime: 'Hari ini, 10.15',
-      );
-      notifyListeners();
+  /// Accepts an incoming pending order -> processing.
+  bool acceptOrder(String id) {
+    if (!_hasActiveSellerSession) return false;
+    final cleanId = domain.OrderModel.normalizeId(id);
+    final existing = _orderRepository.getOrderByIdSync(cleanId);
+    if (existing == null ||
+        existing.sellerId != _activeSellerId ||
+        existing.status != domain.UnifiedOrderStatus.pendingConfirmation) {
+      return false;
     }
+    _lifecycleService.acceptOrder(cleanId);
+    return true;
   }
 
-  void confirmOrder(String id) {
-    final index = _transactions.indexWhere((t) => t.id == id);
-    if (index != -1) {
-      final existing = _transactions[index];
-      _transactions[index] = existing.copyWith(
-        status: SellerTransactionStatus.menungguPengambilan,
-      );
-      notifyListeners();
+  /// Marks an order as ready for pickup -> readyForPickup.
+  bool markReadyForPickup(String id) {
+    if (!_hasActiveSellerSession) return false;
+    final cleanId = domain.OrderModel.normalizeId(id);
+    final existing = _orderRepository.getOrderByIdSync(cleanId);
+    if (existing == null ||
+        existing.sellerId != _activeSellerId ||
+        existing.status.isTerminal) {
+      return false;
     }
+    _lifecycleService.markReadyForPickup(cleanId);
+    return true;
+  }
+
+  /// Direct confirm from incoming order flow -> readyForPickup (stepping via processing).
+  bool confirmOrder(String id) => markReadyForPickup(id);
+
+  /// Completes pickup for an active order.
+  /// Requires [UnifiedOrderStatus.readyForPickup], matching seller, and valid unused token.
+  bool confirmPickup(
+    String id, {
+    String? verificationToken,
+    String? completionTime,
+    DateTime? completedAt,
+  }) {
+    final cleanId = domain.OrderModel.normalizeId(id);
+    final existing = _orderRepository.getOrderByIdSync(cleanId);
+    if (existing == null ||
+        existing.status != domain.UnifiedOrderStatus.readyForPickup ||
+        existing.sellerId != _activeSellerId) {
+      return false;
+    }
+
+    final expectedToken = existing.pickup.pickupToken.trim().toUpperCase();
+    if (expectedToken.isEmpty || existing.pickup.isTokenUsed) {
+      return false;
+    }
+    if (verificationToken != null &&
+        verificationToken.trim().toUpperCase() != expectedToken) {
+      return false;
+    }
+
+    final verifiedAt = completedAt ?? DateTime.now();
+    _lifecycleService.completePickup(
+      cleanId,
+      expectedToken: verificationToken ?? existing.pickup.pickupToken,
+      verifiedBySellerId: _activeSellerId,
+      completedAt: verifiedAt,
+    );
+
+    final updated = _orderRepository.getOrderByIdSync(cleanId);
+    return updated != null &&
+        updated.status == domain.UnifiedOrderStatus.completed;
+  }
+
+  /// Validasi QR Code terstruktur untuk pesanan tertentu
+  QrValidationResult validateQrForOrder({
+    required String qrCode,
+    required String targetOrderId,
+    SellerTransactionModel? currentOrder,
+  }) {
+    final result = _lifecycleService.validatePickupQr(
+      rawPayload: qrCode,
+      expectedOrderId: targetOrderId,
+      currentSellerId: _activeSellerId,
+    );
+    return _mapPickupValidation(result);
+  }
+
+  /// Validasi Kode Pengambilan Manual ([pickupToken] atau JSON QR payload)
+  QrValidationResult validateManualCodeForOrder({
+    required String manualCode,
+    required String targetOrderId,
+    SellerTransactionModel? currentOrder,
+  }) {
+    final result = _lifecycleService.validateManualPickupCode(
+      rawInput: manualCode,
+      targetOrderId: targetOrderId,
+      currentSellerId: _activeSellerId,
+    );
+    return _mapPickupValidation(result);
+  }
+
+  QrValidationResult _mapPickupValidation(PickupValidationResult result) {
+    final type = switch (result.status) {
+      PickupValidationStatus.valid => QrValidationType.valid,
+      PickupValidationStatus.invalidFormat => QrValidationType.invalidFormat,
+      PickupValidationStatus.orderNotFound => QrValidationType.orderNotFound,
+      PickupValidationStatus.mismatchedOrder => QrValidationType.mismatchedOrder,
+      PickupValidationStatus.unauthorizedSeller =>
+        QrValidationType.unauthorizedSeller,
+      PickupValidationStatus.invalidToken => QrValidationType.invalidToken,
+      PickupValidationStatus.tokenUsed => QrValidationType.tokenUsed,
+      PickupValidationStatus.alreadyCompleted =>
+        QrValidationType.alreadyCompleted,
+      PickupValidationStatus.invalidStatus => QrValidationType.invalidStatus,
+    };
+
+    final matched =
+        result.order != null ? OrderUiMapper.toSellerTransaction(result.order!) : null;
+
+    return QrValidationResult(
+      isValid: result.isValid,
+      matchedOrder: matched,
+      message: result.message,
+      type: type,
+    );
   }
 
   SellerTransactionModel? getOrderById(String id) {
-    try {
-      return _transactions.firstWhere((t) => t.id == id);
-    } catch (_) {
-      return null;
+    final cleanId = domain.OrderModel.normalizeId(id);
+    final index = _allSellerOrders.indexWhere(
+      (t) => domain.OrderModel.normalizeId(t.id) == cleanId,
+    );
+    if (index != -1) return _allSellerOrders[index];
+    final fromRepo = _orderRepository.getOrderByIdSync(cleanId);
+    if (fromRepo != null && fromRepo.sellerId == _activeSellerId) {
+      return OrderUiMapper.toSellerTransaction(fromRepo);
     }
+    return null;
   }
 
-  SellerTransactionModel get defaultIncomingOrder => SellerTransactionModel(
-        id: 'PK-240318',
-        buyerName: 'Nadia Putri',
-        productId: 'FRS-8842',
-        productName: 'Sisa Sayuran & Kol',
-        weightKg: 2,
-        price: 1000,
-        totalPrice: 2000,
-        pickupTime: 'Hari ini, 10.15',
-        orderTime: 'Hari ini, 09.24',
-        pickupMethod: 'Ambil di toko',
-        status: SellerTransactionStatus.menungguKonfirmasi,
-        createdAt: DateTime.now(),
-        imageAsset: 'assets/images/vegetables.png',
-      );
-
-  void cancelTransaction(String id, {String? reason}) {
-    final index = _transactions.indexWhere((t) => t.id == id);
-    if (index != -1) {
-      final existing = _transactions[index];
-      _transactions[index] = existing.copyWith(
-        status: SellerTransactionStatus.dibatalkan,
-        notes: reason ?? 'Dibatalkan oleh penjual',
-      );
-      notifyListeners();
+  SellerTransactionModel get defaultIncomingOrder {
+    final pending = incomingOrders;
+    if (pending.isNotEmpty) {
+      return pending.first;
     }
+    final now = DateTime.now();
+    final formattedNow = OrderLifecycleService.formatTimestamp(now);
+    return SellerTransactionModel(
+      id: 'PK-240321',
+      buyerName: 'Nadia Putri',
+      productId: 'prod_s1',
+      productName: 'Sayuran Hijau & Kol',
+      weightKg: 2,
+      price: 1000,
+      totalPrice: 2000,
+      pickupTime: formattedNow,
+      orderTime: formattedNow,
+      pickupMethod: 'Ambil di toko',
+      status: SellerTransactionStatus.menungguKonfirmasi,
+      createdAt: now,
+      imageAsset: 'assets/images/vegetables.png',
+    );
+  }
+
+  /// Cancels an active order and restores product stock safely.
+  bool cancelTransaction(String id, {String? reason}) {
+    if (!_hasActiveSellerSession) return false;
+    final cleanId = domain.OrderModel.normalizeId(id);
+    final existing = _orderRepository.getOrderByIdSync(cleanId);
+    if (existing == null ||
+        existing.sellerId != _activeSellerId ||
+        existing.status.isTerminal) {
+      return false;
+    }
+    _lifecycleService.cancelOrder(
+      cleanId,
+      reason: reason ?? 'Dibatalkan oleh penjual',
+    );
+    return true;
   }
 
   void addTransaction(SellerTransactionModel transaction) {
-    _transactions.insert(0, transaction);
-    notifyListeners();
+    if (!_hasActiveSellerSession) return;
+    final activeSeller = _authRepository.getActiveSellerSync();
+    final matchedBuyers = _allSellerOrders
+        .where((t) => t.buyerName == transaction.buyerName)
+        .toList();
+    final domainOrder = OrderUiMapper.fromSellerTransaction(
+      transaction,
+      sellerId: activeSeller.id,
+      sellerName: activeSeller.displayName,
+      storeAddress:
+          activeSeller.storeAddress ?? 'Jl. Pajajaran No. 45, Bandar Lampung',
+      buyerId: matchedBuyers.isNotEmpty ? 'buyer_002' : 'buyer_001',
+    );
+    _orderRepository.createOrder(domainOrder);
   }
 
   void reset() {
-    _initInitialData();
-    notifyListeners();
+    _orderRepository.reset();
+    _lifecycleService.resetTracking();
   }
 }

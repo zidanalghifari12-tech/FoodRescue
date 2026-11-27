@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:foodrescue/core/data/mock/repository_registry.dart';
 import 'package:foodrescue/core/theme/app_theme.dart';
+import 'package:foodrescue/features/auth/data/auth_manager.dart';
 import 'package:foodrescue/features/seller/data/seller_chat_manager.dart';
 import 'package:foodrescue/features/seller/data/seller_profile_manager.dart';
 import 'package:foodrescue/features/seller/presentation/pages/seller_chat_detail_page.dart';
@@ -9,7 +11,9 @@ import 'package:foodrescue/features/seller/presentation/pages/seller_incoming_or
 import 'package:foodrescue/features/seller/presentation/pages/seller_main_screen.dart';
 
 void main() {
-  setUp(() {
+  setUp(() async {
+    await RepositoryRegistry.instance.resetAll();
+    AuthManager().resetToDefault();
     SellerChatManager().reset();
     SellerProfileManager().resetToDefault();
   });
@@ -41,33 +45,36 @@ void main() {
       // Search bar
       expect(find.text('Cari chat atau nama pembeli...'), findsOneWidget);
 
-      // Filter chips with counts
+      // Filter chips with real repository-derived counts (3 total, 2 unread, 3 active orders)
       expect(find.text('Semua'), findsOneWidget);
-      expect(find.text('12'), findsOneWidget);
       expect(find.text('Belum Dibaca'), findsOneWidget);
-      expect(find.text('3'), findsOneWidget);
-      expect(find.text('Pesanan Baru'), findsOneWidget);
       expect(find.text('2'), findsOneWidget);
+      expect(find.text('Pesanan Baru'), findsOneWidget);
+      expect(find.text('3'), findsNWidgets(2)); // Semua=3 & Pesanan Baru=3
 
-      // Conversations
-      expect(find.text('Herman Wijaya'), findsOneWidget);
-      expect(find.text('Juned Pratama'), findsOneWidget);
-      expect(find.text('Siti Sarah'), findsOneWidget);
+      // Conversations from unified ChatRepository for seller_001
+      expect(find.text('Parman Pratama'), findsOneWidget);
       expect(find.text('Rina Wulandari'), findsOneWidget);
+      expect(find.text('Budi Santoso'), findsOneWidget);
 
-      // Tag chips and previews
-      expect(find.text('Sayuran Hijau & Kol • 3Kg'), findsOneWidget);
-      expect(find.text('Siap Bu, Saya sudah pesan 1Kg. ....'), findsOneWidget);
-      expect(find.text('09:22'), findsOneWidget);
-      expect(find.text('Terima kasih infonya Bu.'), findsOneWidget);
-      expect(find.text('Kemarin'), findsOneWidget);
-      expect(find.text('Terimakasih'), findsOneWidget);
-      expect(find.text('Senin'), findsOneWidget);
-      expect(find.text('Baik, pesanan sudah diterima.'), findsOneWidget);
-      expect(find.text('12 Mar'), findsOneWidget);
+      // Context chips & previews
+      expect(
+        find.text('#PK-240318 • Sisa Sayuran Hijau & Kol Supermarket • 2Kg'),
+        findsOneWidget,
+      );
+      expect(
+        find.text('Baik pak, sisa kol sudah disiapkan di depan ya'),
+        findsOneWidget,
+      );
+      expect(find.text('14:30'), findsOneWidget);
+      expect(
+        find.text('Saya ambil daun singkong jam 16.30 WIB ya Bu'),
+        findsOneWidget,
+      );
+      expect(find.text('10:15'), findsOneWidget);
 
-      // Unread badges
-      expect(find.text('1'), findsNWidgets(2)); // Herman & Juned have badge 1
+      // Unread badges (Rina chat_003 = 1, Budi chat_004 = 1)
+      expect(find.text('1'), findsNWidgets(2));
     });
 
     testWidgets('Filter chips switch and filter conversations properly',
@@ -91,27 +98,25 @@ void main() {
       await tester.tap(find.text('Belum Dibaca'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Herman Wijaya'), findsOneWidget);
-      expect(find.text('Juned Pratama'), findsOneWidget);
-      expect(find.text('Siti Sarah'), findsNothing);
-      expect(find.text('Rina Wulandari'), findsNothing);
+      expect(find.text('Rina Wulandari'), findsOneWidget);
+      expect(find.text('Budi Santoso'), findsOneWidget);
+      expect(find.text('Parman Pratama'), findsNothing);
 
       // Tap "Pesanan Baru"
       await tester.tap(find.text('Pesanan Baru'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Herman Wijaya'), findsOneWidget);
-      expect(find.text('Juned Pratama'), findsOneWidget);
-      expect(find.text('Siti Sarah'), findsNothing);
+      expect(find.text('Parman Pratama'), findsOneWidget);
+      expect(find.text('Rina Wulandari'), findsOneWidget);
+      expect(find.text('Budi Santoso'), findsOneWidget);
 
       // Tap "Semua"
       await tester.tap(find.text('Semua'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Herman Wijaya'), findsOneWidget);
-      expect(find.text('Juned Pratama'), findsOneWidget);
-      expect(find.text('Siti Sarah'), findsOneWidget);
+      expect(find.text('Parman Pratama'), findsOneWidget);
       expect(find.text('Rina Wulandari'), findsOneWidget);
+      expect(find.text('Budi Santoso'), findsOneWidget);
     });
 
     testWidgets('Search query filters conversation list dynamically',
@@ -132,19 +137,20 @@ void main() {
       await tester.pumpAndSettle();
 
       final searchField = find.byType(TextField);
-      await tester.enterText(searchField, 'Herman');
+      await tester.enterText(searchField, 'Rina');
       await tester.pumpAndSettle();
 
-      expect(find.text('Herman Wijaya'), findsOneWidget);
-      expect(find.text('Juned Pratama'), findsNothing);
-      expect(find.text('Siti Sarah'), findsNothing);
+      expect(find.text('Rina Wulandari'), findsOneWidget);
+      expect(find.text('Budi Santoso'), findsNothing);
+      expect(find.text('Parman Pratama'), findsNothing);
 
       // Clear search
       await tester.enterText(searchField, '');
       await tester.pumpAndSettle();
 
-      expect(find.text('Herman Wijaya'), findsOneWidget);
-      expect(find.text('Juned Pratama'), findsOneWidget);
+      expect(find.text('Parman Pratama'), findsOneWidget);
+      expect(find.text('Rina Wulandari'), findsOneWidget);
+      expect(find.text('Budi Santoso'), findsOneWidget);
     });
 
     testWidgets('Tapping conversation marks it as read and opens Detail Chat',
@@ -164,19 +170,19 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Herman Wijaya has unreadCount = 1 initially
+      // Rina Wulandari (chat_003) has unreadCount = 1 initially for Seller
       expect(
-          SellerChatManager().getConversationById('chat_herman')?.unreadCount,
+          SellerChatManager().getConversationById('chat_003')?.unreadCount,
           1);
 
-      // Tap Herman Wijaya
-      await tester.tap(find.text('Herman Wijaya'));
+      // Tap Rina Wulandari
+      await tester.tap(find.text('Rina Wulandari'));
       await tester.pumpAndSettle();
 
-      // Verified SellerChatDetailPage opens
+      // Verified SellerChatDetailPage opens & unreadCount becomes 0
       expect(find.byType(SellerChatDetailPage), findsOneWidget);
       expect(
-          SellerChatManager().getConversationById('chat_herman')?.unreadCount,
+          SellerChatManager().getConversationById('chat_003')?.unreadCount,
           0);
 
       // Pop back
@@ -186,8 +192,8 @@ void main() {
       expect(find.byType(SellerChatDetailPage), findsNothing);
       expect(find.byType(SellerChatListPage), findsOneWidget);
 
-      // Herman Wijaya unread badge is now removed (only 1 badge left on Juned)
-      expect(find.text('1'), findsOneWidget);
+      // Real unread badge count reduced to 1 (Budi Santoso left, filter chip + row badge = 2 widgets with '1')
+      expect(SellerChatManager().unreadCount, 1);
     });
 
     testWidgets('Detail Chat renders header, product card, messages, order card',
@@ -199,7 +205,7 @@ void main() {
         tester.view.resetDevicePixelRatio();
       });
 
-      final conv = SellerChatManager().getConversationById('chat_herman')!;
+      final conv = SellerChatManager().getConversationById('chat_001')!;
 
       await tester.pumpWidget(
         MaterialApp(
@@ -210,38 +216,31 @@ void main() {
       await tester.pumpAndSettle();
 
       // Header
-      expect(find.text('Herman Wijaya'), findsOneWidget);
+      expect(find.text('Parman Pratama'), findsOneWidget);
       expect(find.text('Online • Merespon Cepat'), findsOneWidget);
 
       // Pinned product card
       expect(find.text('TENTANG PRODUK'), findsOneWidget);
-      expect(find.text('Sayuran Hijau & Kol'), findsOneWidget);
-      expect(find.text('Rp1.000 / Kg'), findsOneWidget);
+      expect(
+          find.text('Sisa Sayuran Hijau & Kol Supermarket'), findsOneWidget);
+      expect(find.text('Rp500 / Kg'), findsOneWidget);
       expect(find.text('Kelola >'), findsOneWidget);
 
       // Date badge
       expect(find.text('Hari ini'), findsOneWidget);
 
-      // Messages
-      expect(
-          find.text(
-              'Halo Bu, Saya tertarik buat ambil 2 kg. Bisa saya ambil jam 10 ini?'),
-          findsOneWidget);
-      expect(
-          find.text(
-              'Dan untuk alamat lengkap tokonya ada di sebelah mana ya Bu?'),
-          findsOneWidget);
-      expect(
-          find.text(
-              'Bisa Pak, dan untuk alamat lengkapnya ada di Pasar Tempel Jalan Caringin, bandar Lampung (dekat ayam potong mas Mull)'),
-          findsOneWidget);
-      expect(
-          find.text('Siap Bu, Saya sudah pesan 1Kg. Terimakasih!'),
-          findsOneWidget);
-
       // Order card in timeline
-      expect(find.text('Pesanan #FR-88219 Dikonfirmasi'), findsOneWidget);
-      expect(find.text('1Kg Sisa Sayuran & Kol'), findsOneWidget);
+      expect(find.text('Pesanan #PK-240318 Siap Diambil'), findsOneWidget);
+      expect(find.text('2Kg Sisa Sayuran & Kol'), findsOneWidget);
+
+      // Messages from ChatRepository
+      expect(
+          find.text(
+              'Halo Bu, sisa sayuran kol untuk pesanan #PK-240318 ready?'),
+          findsOneWidget);
+      expect(
+          find.text('Baik pak, sisa kol sudah disiapkan di depan ya'),
+          findsOneWidget);
 
       // Quick replies
       expect(find.text('Balasan Cepat (Ketuk untuk kirim):'), findsOneWidget);
@@ -263,7 +262,7 @@ void main() {
         tester.view.resetDevicePixelRatio();
       });
 
-      final conv = SellerChatManager().getConversationById('chat_herman')!;
+      final conv = SellerChatManager().getConversationById('chat_001')!;
 
       await tester.pumpWidget(
         MaterialApp(
@@ -282,7 +281,7 @@ void main() {
 
       // Verify manager holds updated last message
       expect(
-          SellerChatManager().getConversationById('chat_herman')?.lastMessage,
+          SellerChatManager().getConversationById('chat_001')?.lastMessage,
           'Stok masih tersedia kak');
     });
 
@@ -295,7 +294,7 @@ void main() {
         tester.view.resetDevicePixelRatio();
       });
 
-      final conv = SellerChatManager().getConversationById('chat_herman')!;
+      final conv = SellerChatManager().getConversationById('chat_001')!;
 
       await tester.pumpWidget(
         MaterialApp(
@@ -316,7 +315,7 @@ void main() {
       expect(find.text('Pesanan sedang disiapkan, silakan mampir'),
           findsWidgets);
       expect(
-          SellerChatManager().getConversationById('chat_herman')?.lastMessage,
+          SellerChatManager().getConversationById('chat_001')?.lastMessage,
           'Pesanan sedang disiapkan, silakan mampir');
     });
 

@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:foodrescue/core/theme/app_theme.dart';
 import 'package:foodrescue/features/seller/data/seller_profile_manager.dart';
 import 'package:foodrescue/features/seller/data/seller_transaction_manager.dart';
+import 'package:foodrescue/features/seller/models/seller_transaction_model.dart';
 import 'package:foodrescue/features/seller/presentation/pages/seller_incoming_order_page.dart';
+import 'package:foodrescue/features/seller/presentation/pages/seller_qr_scanner_page.dart';
 import 'package:foodrescue/features/seller/presentation/widgets/seller_transaction_card.dart';
 
 class SellerTransactionHistoryPage extends StatefulWidget {
@@ -22,6 +24,10 @@ class _SellerTransactionHistoryPageState
   String _selectedFilter = 'Semua';
 
   void _showScanPlaceholderDialog() {
+    final readyOrders = _transactionManager.transactions
+        .where((t) => t.status == SellerTransactionStatus.menungguPengambilan)
+        .toList();
+
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -42,9 +48,11 @@ class _SellerTransactionHistoryPageState
             ),
           ],
         ),
-        content: const Text(
-          'Fitur Scan PIN/QR siap digunakan untuk memvalidasi QR pembeli saat pengambilan kantong pangan.',
-          style: TextStyle(
+        content: Text(
+          readyOrders.isNotEmpty
+              ? 'Fitur Scan PIN/QR siap digunakan untuk memvalidasi QR pembeli saat pengambilan kantong pangan (${readyOrders.length} pesanan siap diambil).'
+              : 'Fitur Scan PIN/QR siap digunakan untuk memvalidasi QR pembeli saat pengambilan kantong pangan.',
+          style: const TextStyle(
             fontFamily: AppTheme.bodyFontFamily,
             fontSize: 13,
             color: Color(0xFF64748B),
@@ -52,6 +60,26 @@ class _SellerTransactionHistoryPageState
           ),
         ),
         actions: [
+          if (readyOrders.isNotEmpty)
+            TextButton(
+              onPressed: () {
+                Navigator.pop(ctx);
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => SellerQrScannerPage(order: readyOrders.first),
+                  ),
+                );
+              },
+              child: const Text(
+                'Buka Scanner',
+                style: TextStyle(
+                  fontFamily: AppTheme.headingFontFamily,
+                  fontWeight: FontWeight.bold,
+                  color: Color(0xFF047857),
+                ),
+              ),
+            ),
           ElevatedButton(
             onPressed: () => Navigator.pop(ctx),
             style: ElevatedButton.styleFrom(
@@ -132,8 +160,13 @@ class _SellerTransactionHistoryPageState
                             ),
                           ),
                           Text(
-                            profile.storeAddress.isNotEmpty
-                                ? 'Bandar Lampung'
+                            profile.storeAddress.trim().isNotEmpty
+                                ? (profile.storeAddress.contains(',')
+                                    ? profile.storeAddress
+                                        .split(',')
+                                        .last
+                                        .trim()
+                                    : profile.storeAddress.trim())
                                 : 'Bandar Lampung',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
@@ -208,37 +241,44 @@ class _SellerTransactionHistoryPageState
             ),
             const SizedBox(width: 8),
 
-            // Bell with Unread Dot
-            Stack(
-              clipBehavior: Clip.none,
-              children: [
-                IconButton(
-                  onPressed: () {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => const SellerIncomingOrderPage(),
-                      ),
-                    );
-                  },
-                  icon: const Icon(Icons.notifications_none_rounded,
-                      color: Color(0xFF334155), size: 22),
-                  padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints(),
-                ),
-                Positioned(
-                  top: 0,
-                  right: 0,
-                  child: Container(
-                    width: 7,
-                    height: 7,
-                    decoration: const BoxDecoration(
-                      color: Color(0xFFEF4444),
-                      shape: BoxShape.circle,
+            // Bell with Dynamic Incoming Order Dot
+            ListenableBuilder(
+              listenable: _transactionManager,
+              builder: (context, _) {
+                final hasIncoming = _transactionManager.incomingCount > 0;
+                return Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    IconButton(
+                      onPressed: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => const SellerIncomingOrderPage(),
+                          ),
+                        );
+                      },
+                      icon: const Icon(Icons.notifications_none_rounded,
+                          color: Color(0xFF334155), size: 22),
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints(),
                     ),
-                  ),
-                ),
-              ],
+                    if (hasIncoming)
+                      Positioned(
+                        top: 0,
+                        right: 0,
+                        child: Container(
+                          width: 7,
+                          height: 7,
+                          decoration: const BoxDecoration(
+                            color: Color(0xFFEF4444),
+                            shape: BoxShape.circle,
+                          ),
+                        ),
+                      ),
+                  ],
+                );
+              },
             ),
             const SizedBox(width: 8),
 
@@ -417,18 +457,31 @@ class _SellerTransactionHistoryPageState
                             ),
                           ),
                           const SizedBox(height: 2),
-                          const Row(
+                          Row(
                             children: [
-                              Icon(Icons.trending_up_rounded,
-                                  size: 13, color: Color(0xFF6EE7B7)),
-                              SizedBox(width: 3),
-                              Text(
-                                '+18% Minggu ini',
-                                style: TextStyle(
-                                  fontFamily: AppTheme.bodyFontFamily,
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.w600,
-                                  color: Color(0xFF6EE7B7),
+                              Icon(
+                                _transactionManager.completedCount > 0 &&
+                                        _transactionManager.totalNetIncome > 0
+                                    ? Icons.trending_up_rounded
+                                    : Icons.info_outline_rounded,
+                                size: 13,
+                                color: const Color(0xFF6EE7B7),
+                              ),
+                              const SizedBox(width: 3),
+                              Expanded(
+                                child: Text(
+                                  _transactionManager.completedCount > 0 &&
+                                          _transactionManager.totalNetIncome > 0
+                                      ? '+18% Minggu ini'
+                                      : 'Belum ada transaksi selesai',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontFamily: AppTheme.bodyFontFamily,
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w600,
+                                    color: Color(0xFF6EE7B7),
+                                  ),
                                 ),
                               ),
                             ],
@@ -451,10 +504,16 @@ class _SellerTransactionHistoryPageState
       listenable: _transactionManager,
       builder: (context, _) {
         final waitingCount = _transactionManager.waitingPickupCount;
+        final processingCount = _transactionManager.processingCount;
         final completedCount = _transactionManager.completedCount;
 
         final filters = [
           {'label': 'Semua', 'badge': null, 'badgeColor': null},
+          {
+            'label': 'Diproses',
+            'badge': processingCount > 0 ? '$processingCount' : null,
+            'badgeColor': const Color(0xFF0284C7),
+          },
           {
             'label': 'Perlu Diambil',
             'badge': '$waitingCount',
@@ -670,6 +729,59 @@ class _SellerTransactionHistoryPageState
                   _buildTopHeader(),
                   const SizedBox(height: 14),
                   _buildSummaryBanner(),
+                  if (_transactionManager.incomingCount > 0) ...[
+                    const SizedBox(height: 12),
+                    InkWell(
+                      onTap: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => const SellerIncomingOrderPage(),
+                          ),
+                        );
+                      },
+                      borderRadius: BorderRadius.circular(14),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 14, vertical: 10),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFEEF2FF),
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(color: const Color(0xFFC7D2FE)),
+                        ),
+                        child: Row(
+                          children: [
+                            const Icon(Icons.notifications_active_outlined,
+                                size: 18, color: Color(0xFF1E3A8A)),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                '${_transactionManager.incomingCount} Pesanan Menunggu Konfirmasi',
+                                style: const TextStyle(
+                                  fontFamily: AppTheme.headingFontFamily,
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.bold,
+                                  color: Color(0xFF1E3A8A),
+                                ),
+                              ),
+                            ),
+                            const Text(
+                              'Tinjau',
+                              style: TextStyle(
+                                fontFamily: AppTheme.headingFontFamily,
+                                fontSize: 12,
+                                fontWeight: FontWeight.bold,
+                                color: Color(0xFF047857),
+                              ),
+                            ),
+                            const SizedBox(width: 4),
+                            const Icon(Icons.chevron_right_rounded,
+                                size: 18, color: Color(0xFF047857)),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: 16),
                   _buildFilterChips(),
                   const SizedBox(height: 14),

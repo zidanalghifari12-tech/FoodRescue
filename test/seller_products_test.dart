@@ -376,9 +376,10 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Starts on Dashboard tab (index 0)
-      expect(find.text('Dashboard Penjual'), findsOneWidget);
-      expect(find.text('Surplus Aktif'), findsOneWidget);
+      // Starts on Toko Saya tab without Dashboard Penjual section
+      expect(find.text('Pengaturan Operasional'), findsOneWidget);
+      expect(find.text('Dashboard Penjual'), findsNothing);
+      expect(find.text('Surplus Aktif'), findsNothing);
 
       // Tap "Produk" in bottom nav bar
       await tester.tap(find.text('Produk'));
@@ -389,7 +390,7 @@ void main() {
       expect(find.text('Sayuran Hijau & Kol'), findsOneWidget);
     });
 
-    testWidgets('Dashboard button Upload Surplus opens AddEditProductPage and on save navigates to SellerProductsPage',
+    testWidgets('Produk Jual button opens AddEditProductPage while Upload Surplus is removed from Toko Saya',
         (WidgetTester tester) async {
       tester.view.physicalSize = const Size(1080, 2400);
       tester.view.devicePixelRatio = 2.0;
@@ -406,8 +407,13 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Tap Upload Surplus on Dashboard
-      await tester.tap(find.text('Upload Surplus'));
+      // Dashboard Penjual & Upload Surplus removed from Toko Saya
+      expect(find.text('Upload Surplus'), findsNothing);
+
+      // Navigate to Produk tab and tap Jual
+      await tester.tap(find.text('Produk'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Jual'));
       await tester.pumpAndSettle();
 
       // Opened AddEditProductPage
@@ -423,7 +429,7 @@ void main() {
       await tester.tap(find.text('Simpan & Publikasikan Produk Surplus'));
       await tester.pumpAndSettle();
 
-      // Switched to tab 1 (Produk Saya) with new product
+      // Stays on Produk Saya with new product
       expect(find.text('Kangkung Hidroponik Sisa'), findsOneWidget);
     });
 
@@ -444,8 +450,9 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Starts on Dashboard tab
-      expect(find.text('Dashboard Penjual'), findsOneWidget);
+      // Starts on Toko Saya tab without Dashboard Penjual
+      expect(find.text('Pengaturan Operasional'), findsOneWidget);
+      expect(find.text('Dashboard Penjual'), findsNothing);
 
       // Tap the center '+' Tambah button in bottom nav bar
       expect(find.text('Tambah'), findsOneWidget);

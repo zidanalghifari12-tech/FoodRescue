@@ -1,67 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:foodrescue/core/domain/models/order_model.dart' show UnifiedOrderStatus;
 import 'package:foodrescue/features/buyer/models/cart_item_model.dart';
 
-enum OrderStatus {
-  pendingConfirmation(
-    'pending_confirmation',
-    'Menunggu Konfirmasi',
-    'MENUNGGU KONFIRMASI',
-  ),
-  processing(
-    'processing',
-    'Diproses',
-    'DIPROSES',
-  ),
-  readyForPickup(
-    'ready_for_pickup',
-    'Siap Diambil',
-    'SIAP DIAMBIL',
-  ),
-  completed(
-    'completed',
-    'Selesai',
-    'SELESAI',
-  ),
-  cancelled(
-    'cancelled',
-    'Dibatalkan',
-    'DIBATALKAN',
-  );
+export 'package:foodrescue/core/domain/models/order_model.dart'
+    show UnifiedOrderStatus;
 
-  final String code;
-  final String label;
-  final String badgeText;
-
-  const OrderStatus(this.code, this.label, this.badgeText);
-
-  static OrderStatus fromString(String? value) {
-    if (value == null) return OrderStatus.pendingConfirmation;
-    final lower = value.toLowerCase().trim();
-    if (lower == 'pending_confirmation' ||
-        lower == 'menunggu konfirmasi' ||
-        lower == 'menunggu_konfirmasi') {
-      return OrderStatus.pendingConfirmation;
-    }
-    if (lower == 'processing' ||
-        lower == 'diproses' ||
-        lower == 'pesanan dikonfirmasi' ||
-        lower == 'berhasil') {
-      return OrderStatus.processing;
-    }
-    if (lower == 'ready_for_pickup' ||
-        lower == 'siap diambil' ||
-        lower == 'siap_diambil') {
-      return OrderStatus.readyForPickup;
-    }
-    if (lower == 'completed' || lower == 'selesai') {
-      return OrderStatus.completed;
-    }
-    if (lower == 'cancelled' || lower == 'dibatalkan' || lower == 'batal') {
-      return OrderStatus.cancelled;
-    }
-    return OrderStatus.pendingConfirmation;
-  }
-}
+typedef OrderStatus = UnifiedOrderStatus;
 
 class OrderModel {
   final String orderNumber;
@@ -85,6 +29,9 @@ class OrderModel {
   final IconData displayIcon;
   final Color displayIconColor;
   final Color displayIconBg;
+  final String pickupToken;
+  final String qrPayload;
+  final bool isTokenUsed;
 
   const OrderModel({
     required this.orderNumber,
@@ -106,6 +53,9 @@ class OrderModel {
     this.displayIcon = Icons.eco_rounded,
     this.displayIconColor = const Color(0xFF059669),
     this.displayIconBg = const Color(0xFFDCFCE7),
+    this.pickupToken = '',
+    this.qrPayload = '',
+    this.isTokenUsed = false,
   });
 
   String get status => orderStatus.label;
@@ -252,6 +202,9 @@ class OrderModel {
     IconData? displayIcon,
     Color? displayIconColor,
     Color? displayIconBg,
+    String? pickupToken,
+    String? qrPayload,
+    bool? isTokenUsed,
   }) {
     OrderStatus resolvedStatus = this.orderStatus;
     if (orderStatus != null) {
@@ -280,6 +233,9 @@ class OrderModel {
       displayIcon: displayIcon ?? this.displayIcon,
       displayIconColor: displayIconColor ?? this.displayIconColor,
       displayIconBg: displayIconBg ?? this.displayIconBg,
+      pickupToken: pickupToken ?? this.pickupToken,
+      qrPayload: qrPayload ?? this.qrPayload,
+      isTokenUsed: isTokenUsed ?? this.isTokenUsed,
     );
   }
 }

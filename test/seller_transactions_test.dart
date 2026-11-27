@@ -1,24 +1,31 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:foodrescue/core/data/mock/repository_registry.dart';
 import 'package:foodrescue/core/theme/app_theme.dart';
 import 'package:foodrescue/features/chat/presentation/pages/store_chat_page.dart';
+import 'package:foodrescue/features/seller/data/seller_chat_manager.dart';
 import 'package:foodrescue/features/seller/data/seller_profile_manager.dart';
 import 'package:foodrescue/features/seller/data/seller_transaction_manager.dart';
 import 'package:foodrescue/features/seller/models/seller_transaction_model.dart';
+import 'package:foodrescue/features/seller/presentation/pages/seller_chat_detail_page.dart';
 import 'package:foodrescue/features/seller/presentation/pages/seller_main_screen.dart';
+import 'package:foodrescue/features/seller/presentation/pages/seller_order_completed_page.dart';
+import 'package:foodrescue/features/seller/presentation/pages/seller_pickup_confirmation_page.dart';
 import 'package:foodrescue/features/seller/presentation/pages/seller_transaction_history_page.dart';
 
 void main() {
-  setUp(() {
+  setUp(() async {
+    await RepositoryRegistry.instance.resetAll();
     SellerProfileManager().resetToDefault();
     SellerTransactionManager().reset();
+    SellerChatManager().reset();
   });
 
   group('SellerTransactionManager Unit Tests', () {
     test('Initial baseline values match screenshot', () {
       final manager = SellerTransactionManager();
-      expect(manager.transactions.length, 6);
-      expect(manager.waitingPickupCount, 2);
+      expect(manager.transactions.length, 7);
+      expect(manager.waitingPickupCount, 3);
       expect(manager.completedCount, 3);
       expect(manager.cancelledCount, 1);
       expect(manager.totalRescuedKg, 20);
@@ -30,7 +37,7 @@ void main() {
       final manager = SellerTransactionManager();
 
       final pending = manager.getFiltered('Perlu Diambil');
-      expect(pending.length, 2);
+      expect(pending.length, 3);
       for (final t in pending) {
         expect(t.status, SellerTransactionStatus.menungguPengambilan);
       }
@@ -55,7 +62,7 @@ void main() {
       manager.confirmPickup('PK-240319');
 
       expect(notified, true);
-      expect(manager.waitingPickupCount, 1);
+      expect(manager.waitingPickupCount, 2);
       expect(manager.completedCount, 4);
       expect(manager.totalRescuedKg, 23);
       expect(manager.totalNetIncome, 103000);
@@ -213,13 +220,30 @@ void main() {
       await tester.tap(find.text('Konfirmasi Diambil').first);
       await tester.pumpAndSettle();
 
-      // Dialog is open
+      // Opens SellerPickupConfirmationPage
+      expect(find.byType(SellerPickupConfirmationPage), findsOneWidget);
       expect(find.text('Konfirmasi Pengambilan'), findsOneWidget);
-      expect(find.text('Apakah pesanan ini sudah diambil oleh pembeli?'),
-          findsOneWidget);
+      expect(find.textContaining('Rina Wulandari'), findsOneWidget);
 
-      // Tap Konfirmasi in dialog
-      await tester.tap(find.widgetWithText(ElevatedButton, 'Konfirmasi'));
+      // Tap Masukkan kode secara manual
+      await tester.tap(find.text('Masukkan kode secara manual'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Masukkan Kode Pengambilan'), findsOneWidget);
+      expect(find.text('Verifikasi & Selesai'), findsOneWidget);
+
+      await tester.enterText(find.byType(TextField), 'FRP-2403-19B8');
+      await tester.pump();
+
+      // Tap Verifikasi & Selesai
+      await tester.tap(find.text('Verifikasi & Selesai'));
+      await tester.pumpAndSettle();
+
+      // Navigated to completed page
+      expect(find.byType(SellerOrderCompletedPage), findsOneWidget);
+
+      // Pop back to transaction history
+      await tester.tap(find.byIcon(Icons.arrow_back_rounded));
       await tester.pumpAndSettle();
 
       // Status should now be updated and stats incremented
@@ -258,7 +282,7 @@ void main() {
       expect(find.text('Rincian Nota Transaksi'), findsNothing);
     });
 
-    testWidgets('Tapping Chat Pembeli navigates to StoreChatPage',
+    testWidgets('Tapping Chat Pembeli navigates to SellerChatDetailPage',
         (WidgetTester tester) async {
       tester.view.physicalSize = const Size(1080, 2400);
       tester.view.devicePixelRatio = 2.0;
@@ -278,7 +302,8 @@ void main() {
       await tester.tap(find.text('Chat Pembeli').first);
       await tester.pumpAndSettle();
 
-      expect(find.byType(StoreChatPage), findsOneWidget);
+      expect(find.byType(SellerChatDetailPage), findsOneWidget);
+      expect(find.byType(StoreChatPage), findsNothing);
       expect(find.text('Rina Wulandari'), findsWidgets);
     });
   });
@@ -301,8 +326,9 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Default lands on Toko Saya (Dashboard Penjual)
-      expect(find.text('Dashboard Penjual'), findsOneWidget);
+      // Default lands on Toko Saya without Dashboard Penjual section
+      expect(find.text('Pengaturan Operasional'), findsOneWidget);
+      expect(find.text('Dashboard Penjual'), findsNothing);
 
       // Tap Riwayat tab in bottom nav
       await tester.tap(find.text('Riwayat'));
@@ -323,8 +349,9 @@ void main() {
       await tester.tap(find.text('Toko Saya'));
       await tester.pumpAndSettle();
 
-      // Back on Dashboard Penjual
-      expect(find.text('Dashboard Penjual'), findsOneWidget);
+      // Back on Toko Saya
+      expect(find.text('Pengaturan Operasional'), findsOneWidget);
+      expect(find.text('Dashboard Penjual'), findsNothing);
     });
   });
 }

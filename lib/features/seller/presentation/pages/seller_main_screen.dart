@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:foodrescue/core/domain/models/user_model.dart';
 import 'package:foodrescue/core/theme/app_theme.dart';
+import 'package:foodrescue/features/auth/presentation/widgets/role_access_guard.dart';
 import 'package:foodrescue/features/seller/data/seller_chat_manager.dart';
 import 'package:foodrescue/features/seller/presentation/pages/add_edit_product_page.dart';
 import 'package:foodrescue/features/seller/presentation/pages/seller_chat_list_page.dart';
@@ -46,7 +48,10 @@ class _SellerMainScreenState extends State<SellerMainScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return RoleAccessGuard(
+      requiredRole: UserRole.seller,
+      featureLabel: 'Dashboard Penjual',
+      child: Scaffold(
       backgroundColor: AppTheme.backgroundColor,
       appBar: null,
       body: IndexedStack(
@@ -89,6 +94,7 @@ class _SellerMainScreenState extends State<SellerMainScreen> {
             onAddTap: _openAddProduct,
           );
         },
+      ),
       ),
     );
   }

@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:foodrescue/core/data/mock/repository_registry.dart';
 import 'package:foodrescue/core/theme/app_theme.dart';
 import 'package:foodrescue/features/chat/data/chat_manager.dart';
 import 'package:foodrescue/features/chat/models/chat_conversation_model.dart';
 import 'package:foodrescue/features/chat/presentation/pages/store_chat_page.dart';
+import 'package:foodrescue/features/history/data/order_manager.dart';
+import 'package:foodrescue/features/home/models/product_ui_mapper.dart';
 import 'package:foodrescue/features/home/presentation/pages/buyer_home_screen.dart';
 import 'package:foodrescue/features/home/presentation/widgets/buyer_bottom_navigation_bar.dart';
 
@@ -40,13 +43,30 @@ class _ChatListPageState extends State<ChatListPage> {
     // 1. Mark conversation as read (badge updates when opened)
     _chatManager.markAsRead(chat.id);
 
-    // 2. Navigate to existing StoreChatPage without duplicating pages
+    final linkedOrder = chat.relatedOrderId != null
+        ? OrderManager().getOrder(chat.relatedOrderId!)
+        : null;
+    final linkedProductModel = chat.relatedProductId != null
+        ? RepositoryRegistry.instance.productRepository
+            .getProductByIdSync(chat.relatedProductId!)
+        : null;
+    final linkedProduct = linkedProductModel != null
+        ? ProductUiMapper.toFeedProduct(linkedProductModel)
+        : null;
+
+    // 2. Navigate to StoreChatPage bound to the unified threadId
     Navigator.push(
       context,
       MaterialPageRoute(
         builder: (_) => StoreChatPage(
+          threadId: chat.id,
+          sellerId: chat.sellerId,
           storeName: chat.storeName,
           storeLocation: chat.storeLocation,
+          relatedProductId: chat.relatedProductId,
+          relatedOrderId: chat.relatedOrderId,
+          order: linkedOrder,
+          product: linkedProduct,
         ),
       ),
     );
